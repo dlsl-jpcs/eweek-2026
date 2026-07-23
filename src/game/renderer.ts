@@ -5,6 +5,9 @@ import { ALL_CREATURES, creatureById } from "./creatures";
 import type { Snapshot, Target } from "./types";
 
 const creatureImageCache = new Map<string, HTMLImageElement | null>();
+const arrowImage = new Image();
+arrowImage.src = "/images/misc/arrow.png";
+arrowImage.decoding = "async";
 
 function preloadCreatureImages(): void {
   for (const creature of ALL_CREATURES) {
@@ -243,16 +246,22 @@ export class Renderer {
     const y = from.y + (target.y - from.y) * eased;
 
     const angle = Math.atan2(target.y - from.y, target.x - from.x);
-    const length = 26;
+    const imgSize = 40;
 
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.globalAlpha = 1 - eased * 0.3;
-    ctx.fillStyle = "#e8dcc0";
-    ctx.fillRect(-length, -2, length, 4);
-    ctx.fillStyle = "#c9a227";
-    ctx.fillRect(0, -4, 8, 8);
+
+    if (arrowImage.complete && arrowImage.naturalWidth > 0) {
+      ctx.drawImage(arrowImage, -imgSize / 2, -imgSize / 2, imgSize, imgSize);
+    } else {
+      ctx.fillStyle = "#e8dcc0";
+      ctx.fillRect(-imgSize / 2, -2, imgSize, 4);
+      ctx.fillStyle = "#c9a227";
+      ctx.fillRect(0, -4, 12, 8);
+    }
+
     ctx.restore();
   }
 
