@@ -61,7 +61,7 @@ export function ResultsScreen() {
           </p>
         )}
         {submission && !submission.accepted && (
-          <p className="mt-2 text-xs text-blood-500">
+          <p className="mt-2 font-display text-[9px] leading-relaxed text-blood-500">
             {submission.reason ?? "Score was not recorded."}
           </p>
         )}
@@ -84,7 +84,7 @@ export function ResultsScreen() {
           <LeaderboardTable board={board} playerId={player?.playerId} />
         ) : failure ? (
           <div className="flex flex-col items-center gap-3 py-2">
-            <p className="text-sm text-blood-500">{failure}</p>
+            <p className="font-display text-[9px] text-blood-500">{failure}</p>
             <Button
               variant="ghost"
               onClick={() => {

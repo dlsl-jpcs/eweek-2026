@@ -45,11 +45,11 @@ function Row({ entry, mine }: { entry: LeaderboardEntry; mine: boolean }) {
       <span className="w-6 font-display text-[11px] text-bronze-300">
         {MEDALS[entry.rank - 1] ?? entry.rank}
       </span>
-      <span className="flex-1 truncate text-sm text-parchment">
+      <span className="flex-1 truncate font-display text-[9px] text-parchment">
         {entry.displayName}
-        {mine && <span className="ml-2 text-[10px] text-bronze-300">you</span>}
+        {mine && <span className="ml-2 font-display text-[8px] text-bronze-300">you</span>}
       </span>
-      <span className="w-10 text-right text-xs text-mist">×{entry.bestStreak}</span>
+      <span className="w-10 text-right font-display text-[9px] text-mist">×{entry.bestStreak}</span>
       <span className="w-16 text-right font-display text-[11px] text-parchment">
         {formatScore(entry.score)}
       </span>

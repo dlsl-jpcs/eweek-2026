@@ -42,7 +42,7 @@ export function MechanicsScreen() {
         <p className="font-display text-[10px] tracking-widest text-bronze-300 uppercase">
           Rites of the grove
         </p>
-        <ul className="mt-3 flex flex-col gap-2 text-sm leading-relaxed text-mist">
+        <ul className="mt-3 flex flex-col gap-2 font-display text-[9px] leading-relaxed text-mist">
           <li>Tap a creature to loose an arrow. You have {seconds} seconds.</li>
           <li>Each beast felled in a row raises your combo — and your points.</li>
           <li>
@@ -57,7 +57,7 @@ export function MechanicsScreen() {
       </Card>
 
       <Card tone="hostile">
-        <p className="text-center text-sm text-parchment">
+        <p className="text-center font-display text-[9px] leading-relaxed text-parchment">
           Beast and innocent wear the same shadow. Look before you loose.
         </p>
       </Card>
@@ -93,7 +93,7 @@ function Roster({
         {creatures.map((creature) => (
           <li key={creature.id} className="flex flex-col items-center gap-1.5">
             <CreatureBadge creature={creature} />
-            <span className="text-[10px] text-mist">{creature.name}</span>
+            <span className="font-display text-[8px] text-mist">{creature.name}</span>
           </li>
         ))}
       </ul>
