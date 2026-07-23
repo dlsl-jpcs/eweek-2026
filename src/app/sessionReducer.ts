@@ -19,6 +19,7 @@ export interface SessionState {
 }
 
 export type SessionAction =
+  | { type: 'loading/done' }
   | ({ type: 'auth/submit' } & CreateSessionRequest)
   | { type: 'auth/granted'; player: PlayerSession }
   | { type: 'auth/rejected'; reason: string }
@@ -34,7 +35,7 @@ export type SessionAction =
   | { type: 'dev/signIn'; player: PlayerSession }
 
 export const initialSessionState: SessionState = {
-  phase: 'auth',
+  phase: 'loading',
   credentials: null,
   player: null,
   error: null,
@@ -52,6 +53,9 @@ export function sessionReducer(
   action: SessionAction,
 ): SessionState {
   switch (action.type) {
+    case 'loading/done':
+      return advance(state, 'auth')
+
     case 'auth/submit':
       return advance(
         { ...state, error: null, credentials: { name: action.name, code: action.code } },

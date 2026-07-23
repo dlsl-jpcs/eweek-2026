@@ -1,4 +1,5 @@
 export const GAME_PHASES = [
+  'loading',
   'auth',
   'connecting',
   'briefing',
@@ -11,6 +12,7 @@ export const GAME_PHASES = [
 export type GamePhase = (typeof GAME_PHASES)[number]
 
 const TRANSITIONS: Record<GamePhase, readonly GamePhase[]> = {
+  loading: ['auth'],
   auth: ['connecting'],
   connecting: ['briefing', 'auth'],
   briefing: ['countdown', 'auth'],
@@ -25,6 +27,7 @@ export function canTransition(from: GamePhase, to: GamePhase): boolean {
 }
 
 export const PHASE_LABELS: Record<GamePhase, string> = {
+  loading: 'Loading Assets',
   auth: 'Sign In',
   connecting: 'Validating',
   briefing: 'Mechanics',

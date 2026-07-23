@@ -1,3 +1,4 @@
+import { LoadingScreen } from '../screens/LoadingScreen'
 import { AuthScreen } from '../screens/AuthScreen'
 import { ConnectingScreen } from '../screens/ConnectingScreen'
 import { MechanicsScreen } from '../screens/MechanicsScreen'
@@ -11,6 +12,8 @@ export function PhaseRouter() {
   const { state } = useSession()
 
   switch (state.phase) {
+    case 'loading':
+      return <LoadingScreen />
     case 'auth':
       return <AuthScreen />
     case 'connecting':

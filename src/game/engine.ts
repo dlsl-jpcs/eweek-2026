@@ -63,8 +63,8 @@ export class GameEngine {
   }
 
   /** Resolves a tap at a virtual-space coordinate. */
-  shoot(x: number, y: number): void {
-    if (this.ended) return
+  shoot(x: number, y: number): 'hit' | 'friendlyHit' | 'miss' | 'none' {
+    if (this.ended) return 'none'
 
     const hit = this.targetAt(x, y)
     if (!hit) {
@@ -72,7 +72,7 @@ export class GameEngine {
       this.score = applyMiss(this.score)
       this.events.push({ type: 'miss', x, y })
       this.shots.push({ x, y, firedAtMs: this.elapsedMs, outcome: 'miss' })
-      return
+      return 'miss'
     }
 
     hit.phase = 'struck'
@@ -83,7 +83,7 @@ export class GameEngine {
       this.score = applyHostileHit(this.score)
       this.events.push({ type: 'hit', target: hit, points, combo: this.score.combo })
       this.shots.push({ x, y, firedAtMs: this.elapsedMs, outcome: 'hit' })
-      return
+      return 'hit'
     }
 
     this.breakCombo()
@@ -94,6 +94,7 @@ export class GameEngine {
       penalty: GAME_CONFIG.friendlyPenalty,
     })
     this.shots.push({ x, y, firedAtMs: this.elapsedMs, outcome: 'friendly' })
+    return 'friendlyHit'
   }
 
   /** Returns queued events and clears the queue. */

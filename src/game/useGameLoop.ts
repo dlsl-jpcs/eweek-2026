@@ -57,6 +57,9 @@ const audioCtx =
     : null;
 let enemyHitBuffer: AudioBuffer | null = null;
 let friendlyHitBuffer: AudioBuffer | null = null;
+let shootBuffer: AudioBuffer | null = null;
+let bgmBuffer: AudioBuffer | null = null;
+let bgmSourceNode: AudioBufferSourceNode | null = null;
 
 const loadAudioBuffer = async (url: string) => {
   if (!audioCtx) return null;
@@ -65,59 +68,73 @@ const loadAudioBuffer = async (url: string) => {
   return await audioCtx.decodeAudioData(arrayBuffer);
 };
 
-const audioLoadPromise = audioCtx
-  ? Promise.all([
-      loadAudioBuffer("/sounds/enemyHit.mp3").then((buffer) => {
-        enemyHitBuffer = buffer;
-      }),
-      loadAudioBuffer("/sounds/friendlyHit.MP3").then((buffer) => {
-        friendlyHitBuffer = buffer;
-      }),
-    ]).catch(() => {})
-  : Promise.resolve();
-
-void audioLoadPromise;
-
-const bgmAudio =
-  typeof window !== "undefined" ? new Audio("/sounds/BGM.MP3") : null;
-if (bgmAudio) {
-  bgmAudio.loop = true;
-  bgmAudio.preload = "auto";
-  bgmAudio.volume = 0.4;
-}
-
-let audioResumed = false;
+export const audioLoadPromise = audioCtx ? Promise.all([
+    loadAudioBuffer("/sounds/enemyHit.mp3").then((b) => { enemyHitBuffer = b; }),
+    loadAudioBuffer("/sounds/friendlyHit.MP3").then((b) => { friendlyHitBuffer = b; }),
+    loadAudioBuffer("/sounds/shoot.mp3").then((b) => { shootBuffer = b; }),
+    loadAudioBuffer("/sounds/BGM.MP3").then((b) => { bgmBuffer = b; }),
+  ]).catch(() => {}) : Promise.resolve();
 
 const resumeAudioContext = () => {
-  if (audioResumed) return;
   if (audioCtx && audioCtx.state === "suspended") {
     void audioCtx.resume().catch(() => {});
-  }
-  audioResumed = true;
-  if (bgmAudio && bgmAudio.paused) {
-    void bgmAudio.play().catch(() => {});
+    const buffer = audioCtx.createBuffer(1, 1, 22050);
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    source.start();
   }
 };
 
-const playAudioBuffer = (buffer: AudioBuffer | null) => {
+if (typeof window !== "undefined") {
+  const unlockAudio = () => {
+    resumeAudioContext();
+    window.removeEventListener("pointerdown", unlockAudio);
+    window.removeEventListener("keydown", unlockAudio);
+  };
+  window.addEventListener("pointerdown", unlockAudio);
+  window.addEventListener("keydown", unlockAudio);
+}
+
+const playAudioBuffer = (buffer: AudioBuffer | null, volume = 1.0, offset = 0) => {
   if (!audioCtx || !buffer) return;
   const source = audioCtx.createBufferSource();
   source.buffer = buffer;
-  source.connect(audioCtx.destination);
-  source.start();
+  
+  if (volume !== 1.0) {
+    const gain = audioCtx.createGain();
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(audioCtx.destination);
+  } else {
+    source.connect(audioCtx.destination);
+  }
+  
+  // Start playback immediately, but skip the first `offset` seconds
+  // to bypass mp3 encoder padding/silence.
+  source.start(0, offset);
 };
 
 const playBgm = () => {
-  if (!bgmAudio) return;
-  if (bgmAudio.paused) {
-    void bgmAudio.play().catch(() => {});
-  }
+  if (!audioCtx || !bgmBuffer || bgmSourceNode) return;
+  bgmSourceNode = audioCtx.createBufferSource();
+  bgmSourceNode.buffer = bgmBuffer;
+  bgmSourceNode.loop = true;
+  
+  const gain = audioCtx.createGain();
+  gain.gain.value = 0.4;
+  
+  bgmSourceNode.connect(gain);
+  gain.connect(audioCtx.destination);
+  bgmSourceNode.start();
 };
 
 const stopBgm = () => {
-  if (!bgmAudio) return;
-  bgmAudio.pause();
-  bgmAudio.currentTime = 0;
+  if (bgmSourceNode) {
+    try { bgmSourceNode.stop(); } catch (e) {}
+    bgmSourceNode.disconnect();
+    bgmSourceNode = null;
+  }
 };
 
 export function useGameLoop(
@@ -177,7 +194,6 @@ export function useGameLoop(
 
       for (const event of engine.drainEvents()) {
         if (event.type === "hit") {
-          playAudioBuffer(enemyHitBuffer);
           effects.push({
             id: (effectId += 1),
             kind: "kill",
@@ -187,7 +203,6 @@ export function useGameLoop(
             label: effectLabel(event.points),
           });
         } else if (event.type === "friendlyHit") {
-          playAudioBuffer(friendlyHitBuffer);
           effects.push({
             id: (effectId += 1),
             kind: "penalty",
@@ -256,7 +271,7 @@ export function useGameLoop(
 
   const onPointerDown = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
-      resumeAudioContext();
+      playBgm();
       const renderer = rendererRef.current;
       const engine = engineRef.current;
       if (!renderer || !engine) return;
@@ -266,7 +281,11 @@ export function useGameLoop(
         event.clientX - rect.left,
         event.clientY - rect.top,
       );
-      engine.shoot(point.x, point.y);
+      // Skips the first 0.08 seconds (80ms) of the audio to cut out mp3 silence padding
+      playAudioBuffer(shootBuffer, 0.7, 0.08);
+      const outcome = engine.shoot(point.x, point.y);
+      if (outcome === 'hit') playAudioBuffer(enemyHitBuffer, 1.0, 0.08);
+      else if (outcome === 'friendlyHit') playAudioBuffer(friendlyHitBuffer, 1.0, 0.08);
     },
     [],
   );
