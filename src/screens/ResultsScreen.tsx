@@ -1,43 +1,50 @@
-import { useEffect, useState } from 'react'
-import { LEADERBOARD_SIZE, getLeaderboard } from '../api/endpoints/leaderboard'
-import type { Leaderboard } from '../api/types'
-import { useSession } from '../app/useSession'
-import { LeaderboardTable } from '../components/game/LeaderboardTable'
-import { Screen } from '../components/layout/Screen'
-import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
-import { Meander } from '../components/ui/Meander'
-import { Spinner } from '../components/ui/Spinner'
-import { StatTile } from '../components/ui/StatTile'
-import { formatScore, ordinal } from '../utils/format'
-import { messageFor } from '../utils/errors'
+import { useEffect, useState } from "react";
+import { LEADERBOARD_SIZE, getLeaderboard } from "../api/endpoints/leaderboard";
+import type { Leaderboard } from "../api/types";
+import { useSession } from "../app/useSession";
+import { LeaderboardTable } from "../components/game/LeaderboardTable";
+import { Screen } from "../components/layout/Screen";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { Meander } from "../components/ui/Meander";
+import { Spinner } from "../components/ui/Spinner";
+import { StatTile } from "../components/ui/StatTile";
+import { formatScore, ordinal } from "../utils/format";
+import { messageFor } from "../utils/errors";
+
+const resultsAudio = new Audio("/sounds/results.mp3");
+resultsAudio.preload = "auto";
+resultsAudio.volume = 0.7;
 
 export function ResultsScreen() {
-  const { state, dispatch } = useSession()
-  const [board, setBoard] = useState<Leaderboard | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
-  const [attempt, setAttempt] = useState(0)
+  const { state, dispatch } = useSession();
+  const [board, setBoard] = useState<Leaderboard | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
-  const { run, submission, player } = state
+  const { run, submission, player } = state;
 
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false;
 
     getLeaderboard(LEADERBOARD_SIZE, player?.playerId)
       .then((next) => {
-        if (!cancelled) setBoard(next)
+        if (!cancelled) {
+          setBoard(next);
+          void resultsAudio.play().catch(() => {});
+        }
       })
       .catch((error: unknown) => {
-        if (!cancelled) setFailure(messageFor(error))
-      })
+        if (!cancelled) setFailure(messageFor(error));
+      });
 
     return () => {
-      cancelled = true
-    }
-  }, [player, attempt])
+      cancelled = true;
+    };
+  }, [player, attempt]);
 
-  const shots = run ? run.kills + run.misses + run.friendlyHits : 0
-  const aim = shots === 0 ? 0 : Math.round(((run?.kills ?? 0) / shots) * 100)
+  const shots = run ? run.kills + run.misses + run.friendlyHits : 0;
+  const aim = shots === 0 ? 0 : Math.round(((run?.kills ?? 0) / shots) * 100);
 
   return (
     <Screen scrim>
@@ -55,7 +62,7 @@ export function ResultsScreen() {
         )}
         {submission && !submission.accepted && (
           <p className="mt-2 text-xs text-blood-500">
-            {submission.reason ?? 'Score was not recorded.'}
+            {submission.reason ?? "Score was not recorded."}
           </p>
         )}
         <Meander className="mt-3 opacity-70" />
@@ -81,8 +88,8 @@ export function ResultsScreen() {
             <Button
               variant="ghost"
               onClick={() => {
-                setFailure(null)
-                setAttempt((n) => n + 1)
+                setFailure(null);
+                setAttempt((n) => n + 1);
               }}
             >
               Retry
@@ -95,9 +102,12 @@ export function ResultsScreen() {
         )}
       </Card>
 
-      <Button variant="play" onClick={() => dispatch({ type: 'session/reset' })}>
+      <Button
+        variant="play"
+        onClick={() => dispatch({ type: "session/reset" })}
+      >
         Done
       </Button>
     </Screen>
-  )
+  );
 }

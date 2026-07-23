@@ -1,36 +1,67 @@
-import { useState } from 'react'
-import { useSession } from '../app/useSession'
-import { Screen } from '../components/layout/Screen'
-import { Button } from '../components/ui/Button'
-import { TextField } from '../components/ui/TextField'
+import { useState, useRef } from "react";
+import audioOn from "/images/audio/audioOn.png";
+import audioOff from "/images/audio/audioOff.png";
+import { useSession } from "../app/useSession";
+import { Screen } from "../components/layout/Screen";
+import { Button } from "../components/ui/Button";
+import { TextField } from "../components/ui/TextField";
 
-const NAME_MAX = 16
-const CODE_MAX = 12
+const NAME_MAX = 16;
+const CODE_MAX = 12;
 
 export function AuthScreen() {
-  const { state, dispatch } = useSession()
-  const [name, setName] = useState('')
-  const [code, setCode] = useState('')
-  const [touched, setTouched] = useState(false)
+  const { state, dispatch } = useSession();
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [touched, setTouched] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const toggleMusic = () => {
+    if (!audioRef.current) return;
+
+    if (isPlaying) {
+      audioRef.current.pause();
+    } else {
+      audioRef.current.play();
+    }
+
+    setIsPlaying(!isPlaying);
+  };
 
   const nameError =
-    touched && name.trim().length < 2 ? 'Tell the grove your name.' : undefined
+    touched && name.trim().length < 2 ? "Tell the grove your name." : undefined;
   const codeError =
-    touched && code.trim().length < 4 ? 'An access code is required.' : undefined
-  const ready = name.trim().length >= 2 && code.trim().length >= 4
+    touched && code.trim().length < 4
+      ? "An access code is required."
+      : undefined;
+  const ready = name.trim().length >= 2 && code.trim().length >= 4;
 
   function submit() {
-    setTouched(true)
-    if (!ready) return
+    setTouched(true);
+    if (!ready) return;
     dispatch({
-      type: 'auth/submit',
+      type: "auth/submit",
       name: name.trim(),
       code: code.trim().toUpperCase(),
-    })
+    });
   }
 
   return (
     <Screen className="justify-between">
+      <audio ref={audioRef} loop>
+        <source src="/sounds/BGM.MP3" type="audio/mpeg" />
+      </audio>
+
+      <button onClick={toggleMusic} className="absolute">
+        <img
+          src={isPlaying ? audioOn : audioOff}
+          alt={isPlaying ? "Music On" : "Music Off"}
+          width={20}
+          height={20}
+          className="z-50"
+        />
+      </button>
       <header className="pt-10 text-center">
         <h1 className="font-display text-[38px] leading-none text-royal-500 text-pixel-outline">
           BowLAGA
@@ -43,8 +74,8 @@ export function AuthScreen() {
       <form
         className="flex flex-col gap-5"
         onSubmit={(event) => {
-          event.preventDefault()
-          submit()
+          event.preventDefault();
+          submit();
         }}
       >
         <TextField
@@ -82,7 +113,12 @@ export function AuthScreen() {
           </p>
         )}
 
-        <Button type="submit" variant="play" disabled={!ready} className="mx-auto w-44">
+        <Button
+          type="submit"
+          variant="play"
+          disabled={!ready}
+          className="mx-auto w-44"
+        >
           Play
         </Button>
       </form>
@@ -91,5 +127,5 @@ export function AuthScreen() {
         E-Week 2026
       </footer>
     </Screen>
-  )
+  );
 }
