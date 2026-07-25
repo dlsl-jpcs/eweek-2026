@@ -1,5 +1,6 @@
 import { LoadingScreen } from '../screens/LoadingScreen'
 import { AuthScreen } from '../screens/AuthScreen'
+import { AdminDashboard } from '../screens/AdminDashboard'
 import { ConnectingScreen } from '../screens/ConnectingScreen'
 import { MechanicsScreen } from '../screens/MechanicsScreen'
 import { CountdownScreen } from '../screens/CountdownScreen'
@@ -16,6 +17,8 @@ export function PhaseRouter() {
       return <LoadingScreen />
     case 'auth':
       return <AuthScreen />
+    case 'admin':
+      return <AdminDashboard />
     case 'connecting':
       return <ConnectingScreen />
     case 'briefing':

@@ -88,6 +88,12 @@ export function DevPanel() {
             <DevButton onClick={resetMockData}>Clear codes + scores</DevButton>
           </DevSection>
 
+          <DevSection title="Admin">
+            <DevButton onClick={() => dispatch({ type: 'dev/setPhase', phase: 'admin' })}>
+              Open Admin Dashboard
+            </DevButton>
+          </DevSection>
+
           <DevSection title="Round">
             <DevSlider
               label="Length"

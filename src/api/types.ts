@@ -15,7 +15,6 @@ export interface SessionStatus {
 
 export interface CreateSessionRequest {
   name: string
-  code: string
 }
 
 /** Final tally for one 60-second round. */

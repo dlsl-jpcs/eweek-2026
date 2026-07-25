@@ -5,6 +5,31 @@ import type { LeaderboardEntry } from '../types'
 
 const CODES_KEY = 'bowlaga.mock.codes'
 const SCORES_KEY = 'bowlaga.mock.scores'
+const QUEUE_KEY = 'bowlaga.mock.queue'
+
+export interface QueueEntry {
+  id: string
+  name: string
+  status: 'waiting' | 'approved' | 'rejected'
+}
+
+export function getQueue(): QueueEntry[] {
+  return readJson<QueueEntry[]>(QUEUE_KEY, [])
+}
+
+export function addToQueue(id: string, name: string): void {
+  const queue = getQueue()
+  writeJson(QUEUE_KEY, [...queue, { id, name, status: 'waiting' }])
+}
+
+export function setQueueStatus(id: string, status: 'approved' | 'rejected'): void {
+  const queue = getQueue()
+  writeJson(QUEUE_KEY, queue.map(q => q.id === id ? { ...q, status } : q))
+}
+
+export function removeFromQueue(id: string): void {
+  writeJson(QUEUE_KEY, getQueue().filter(q => q.id !== id))
+}
 
 const CODE_WORDS = [
   'ARTEMIS', 'APOLLO', 'ATHENA', 'HERMES', 'HESTIA',
@@ -53,6 +78,15 @@ export function addScore(entry: StoredScore): void {
   writeJson(SCORES_KEY, [...scores, entry])
 }
 
+export function deleteScore(runIdOrPlayerId: string): void {
+  const scores = getScores()
+  // Match against runId if it exists, otherwise fallback to playerId for seed data
+  writeJson(
+    SCORES_KEY, 
+    scores.filter(s => s.runId !== runIdOrPlayerId && s.playerId !== runIdOrPlayerId)
+  )
+}
+
 /** Ranks by score, then by streak, then by who arrived first. */
 export function rankedScores(): StoredScore[] {
   return [...getScores()]
@@ -68,4 +102,5 @@ export function rankedScores(): StoredScore[] {
 export function resetMockData(): void {
   removeKey(CODES_KEY)
   removeKey(SCORES_KEY)
+  removeKey(QUEUE_KEY)
 }

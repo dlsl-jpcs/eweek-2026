@@ -58,9 +58,9 @@ export function ConnectingScreen() {
 
   return (
     <Screen scrim className="items-center justify-center text-center">
-      <Spinner label="Consulting the oracle" />
+      <Spinner label="Awaiting admission" />
       <p className="max-w-[26ch] text-sm text-mist">
-        Verifying your access code with the keepers of the grove.
+        Please wait in the queue for an admin to admit you.
       </p>
     </Screen>
   )

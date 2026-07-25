@@ -12,7 +12,6 @@ const CODE_MAX = 12;
 export function AuthScreen() {
   const { state, dispatch } = useSession();
   const [name, setName] = useState("");
-  const [code, setCode] = useState("");
   const [touched, setTouched] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -31,11 +30,7 @@ export function AuthScreen() {
 
   const nameError =
     touched && name.trim().length < 2 ? "Tell the grove your name." : undefined;
-  const codeError =
-    touched && code.trim().length < 4
-      ? "An access code is required."
-      : undefined;
-  const ready = name.trim().length >= 2 && code.trim().length >= 4;
+  const ready = name.trim().length >= 2;
 
   function submit() {
     setTouched(true);
@@ -43,7 +38,6 @@ export function AuthScreen() {
     dispatch({
       type: "auth/submit",
       name: name.trim(),
-      code: code.trim().toUpperCase(),
     });
   }
 
@@ -90,19 +84,6 @@ export function AuthScreen() {
           onChange={(e) => setName(e.target.value)}
         />
 
-        <TextField
-          variant="pill"
-          label="Enter Code"
-          value={code}
-          maxLength={CODE_MAX}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          placeholder="LAUREL21"
-          className="tracking-[0.2em]"
-          error={codeError}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-        />
 
         {state.error && (
           <p

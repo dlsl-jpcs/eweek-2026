@@ -12,6 +12,9 @@ import {
   getUsedCodes,
   markCodeUsed,
   rankedScores,
+  addToQueue,
+  getQueue,
+  removeFromQueue
 } from './db'
 import { simulate } from './simulate'
 
@@ -36,28 +39,42 @@ function decodeToken(token: string): { code: string; name: string } | null {
 export async function mockCreateSession(
   req: CreateSessionRequest,
 ): Promise<PlayerSession> {
-  await simulate('session')
-
   const name = req.name.trim()
   if (name.length < 2 || name.length > 16) {
     throw new ApiError('invalid_name', 'Name must be 2–16 characters.')
   }
 
-  const code = req.code.trim().toUpperCase()
-  if (!MOCK_CODES.includes(code)) {
-    throw new ApiError('invalid_code', 'That access code is not on the list.')
-  }
-  if (getUsedCodes().includes(code)) {
-    throw new ApiError('code_used', 'That access code has already been played.')
+  const id = `player-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+  addToQueue(id, name)
+
+  // Poll until approved or rejected (max ~5 mins)
+  let attempts = 0
+  while (attempts < 300) {
+    attempts++
+    await new Promise(r => setTimeout(r, 1000))
+    const queue = getQueue()
+    const entry = queue.find(q => q.id === id)
+    
+    if (!entry) {
+      throw new ApiError('unauthorized', 'You were removed from the queue.')
+    }
+    
+    if (entry.status === 'approved') {
+      removeFromQueue(id)
+      return {
+        token: encodeToken(id, name),
+        playerId: id,
+        displayName: name,
+      }
+    }
+    
+    if (entry.status === 'rejected') {
+      removeFromQueue(id)
+      throw new ApiError('unauthorized', 'The admin rejected your entry.')
+    }
   }
 
-  markCodeUsed(code)
-
-  return {
-    token: encodeToken(code, name),
-    playerId: `player-${code}`,
-    displayName: name,
-  }
+  throw new ApiError('timeout', 'Queue wait timed out.')
 }
 
 /** Dev-only session that skips validation and does not consume a code. */
