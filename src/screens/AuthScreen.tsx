@@ -56,7 +56,12 @@ export function AuthScreen() {
           className="z-50"
         />
       </button>
-      <header className="pt-10 text-center">
+      <header className="pt-10 text-center flex flex-col items-center">
+        <img 
+          src="/images/logo/eweekgamelogo.png" 
+          alt="E-Week Logo" 
+          className="w-28 h-28 mb-6 drop-shadow-[0_0_15px_rgba(134,59,255,0.3)]"
+        />
         <h1 className="font-display text-[38px] leading-none text-royal-500 text-pixel-outline">
           BowLAGA
         </h1>
