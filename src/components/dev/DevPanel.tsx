@@ -2,18 +2,13 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { GAME_PHASES, PHASE_LABELS } from '../../app/phases'
 import { useSession } from '../../app/useSession'
-import { MOCK_CODES, getUsedCodes, resetMockData } from '../../api/mock/db'
 import { devCommands } from './devCommands'
 import { DEV_ENABLED, resetDevSettings, setDevSettings } from './devStore'
 import { useDevSettings } from './useDevSettings'
 import { DevButton, DevSection, DevSlider, DevToggle } from './DevControls'
+import { supabase } from '../../api/supabase'
 
 const ERROR_TARGETS = ['none', 'session', 'score', 'leaderboard', 'all'] as const
-
-function nextUnusedCode(): string | undefined {
-  const used = new Set(getUsedCodes())
-  return MOCK_CODES.find((code) => !used.has(code))
-}
 
 /** Floating development console: jump phases, shape API behaviour, debug the canvas. */
 export function DevPanel() {
@@ -80,17 +75,40 @@ export function DevPanel() {
             </div>
           </DevSection>
 
-          <DevSection title="Mock data">
-            <p className="text-[11px] text-white/60">
-              Next unused code:{' '}
-              <span className="text-bronze-300">{nextUnusedCode() ?? '—'}</span>
-            </p>
-            <DevButton onClick={resetMockData}>Clear codes + scores</DevButton>
+          <DevSection title="Testing">
+            <DevButton onClick={async () => {
+              const names = ['Apollo', 'Athena', 'Hermes', 'Hades', 'Zeus', 'Ares', 'Poseidon', 'Demeter']
+              const newScores = Array.from({ length: 20 }).map(() => ({
+                display_name: `${names[Math.floor(Math.random() * names.length)]} ${Math.floor(Math.random() * 99)}`,
+                score: Math.floor(Math.random() * 10000),
+                best_streak: Math.floor(Math.random() * 20),
+                run_id: crypto.randomUUID()
+              }))
+              await supabase.from('scores').insert(newScores)
+            }}>
+              + Add 20 Test Scores
+            </DevButton>
+            <DevButton onClick={async () => {
+              const names = ['Aryl', 'Nicko', 'Dane', 'Shane', 'Ewan', 'Hunter']
+              const newQueue = Array.from({ length: 10 }).map(() => ({
+                name: `${names[Math.floor(Math.random() * names.length)]} ${Math.floor(Math.random() * 99)}`,
+                status: 'waiting'
+              }))
+              await supabase.from('queue').insert(newQueue)
+            }}>
+              + Add 10 to Queue
+            </DevButton>
+            <DevButton onClick={async () => {
+              await supabase.from('scores').delete().neq('score', -1)
+              await supabase.from('queue').delete().neq('status', 'nonexistent')
+            }}>
+              Clear All Data (Wipe)
+            </DevButton>
           </DevSection>
 
           <DevSection title="Admin">
-            <DevButton onClick={() => dispatch({ type: 'dev/setPhase', phase: 'admin' })}>
-              Open Admin Dashboard
+            <DevButton onClick={() => window.dispatchEvent(new CustomEvent('open-admin-pin'))}>
+              Test Admin PIN Login
             </DevButton>
           </DevSection>
 

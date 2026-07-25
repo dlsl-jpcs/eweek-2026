@@ -10,23 +10,25 @@ export function ConnectingScreen() {
   const { state, dispatch } = useSession()
   const [failure, setFailure] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-
   const { credentials } = state
-  // Claiming a code is not idempotent, so it must fire once per attempt even
-  // though StrictMode mounts effects twice in development.
-  const sentForAttempt = useRef(-1)
 
   useEffect(() => {
     if (!credentials) {
       dispatch({ type: 'auth/rejected', reason: 'Sign in to continue.' })
       return
     }
-    if (sentForAttempt.current === attempt) return
-    sentForAttempt.current = attempt
 
-    createSession(credentials)
+    const controller = new AbortController()
+    createSession(credentials, controller.signal)
       .then((player) => dispatch({ type: 'auth/granted', player }))
-      .catch((error: unknown) => setFailure(messageFor(error)))
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === 'AbortError') return
+        setFailure(messageFor(error))
+      })
+
+    return () => {
+      controller.abort()
+    }
   }, [credentials, dispatch, attempt])
 
   if (failure) {

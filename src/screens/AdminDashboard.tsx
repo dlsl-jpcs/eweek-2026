@@ -1,30 +1,60 @@
-import { useState } from 'react'
 import { Screen } from '../components/layout/Screen'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { useSession } from '../app/useSession'
-import { getScores, deleteScore, type StoredScore, getQueue, setQueueStatus, type QueueEntry } from '../api/mock/db'
 import { formatScore } from '../utils/format'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { supabase } from '../api/supabase'
+import type { StoredScore } from '../api/mock/db'
+import type { QueueEntry } from '../api/mock/db'
 
 export function AdminDashboard() {
   const { dispatch } = useSession()
-  const [scores, setScores] = useState<StoredScore[]>(getScores())
-  const [queue, setQueue] = useState<QueueEntry[]>(getQueue())
+  const [scores, setScores] = useState<StoredScore[]>([])
+  const [queue, setQueue] = useState<QueueEntry[]>([])
+  const [waitingCount, setWaitingCount] = useState(0)
   const [activeTab, setActiveTab] = useState<'leaderboard' | 'queue'>('leaderboard')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
-  // Poll the queue every 1 second so the admin sees live updates
+  const loadData = async () => {
+    const { count } = await supabase.from('queue').select('*', { count: 'exact', head: true }).eq('status', 'waiting')
+    setWaitingCount(count || 0)
+
+    if (activeTab === 'queue') {
+      const { data } = await supabase.from('queue').select('*').order('created_at', { ascending: true })
+      if (data) setQueue(data as QueueEntry[])
+    } else {
+      const { data } = await supabase.from('scores').select('*').order('score', { ascending: false }).order('best_streak', { ascending: false }).order('created_at', { ascending: true })
+      if (data) {
+        setScores(data.map((s, i) => ({
+          playerId: s.player_id,
+          displayName: s.display_name,
+          score: s.score,
+          bestStreak: s.best_streak,
+          rank: i + 1,
+          createdAt: new Date(s.created_at).getTime(),
+          runId: s.run_id
+        })))
+      }
+    }
+  }
+
+  // Poll the active tab's data every 1 second so the admin sees live updates
   useEffect(() => {
-    if (activeTab !== 'queue') return
-    const interval = setInterval(() => {
-      setQueue(getQueue())
-    }, 1000)
+    loadData()
+    const interval = setInterval(loadData, 1000)
     return () => clearInterval(interval)
   }, [activeTab])
 
   const handleLogout = () => {
     dispatch({ type: 'dev/setPhase', phase: 'auth' })
+  }
+
+  const handleDelete = async (id: string) => {
+    await supabase.from('scores').delete().eq('run_id', id)
+    await supabase.from('scores').delete().eq('player_id', id)
+    setConfirmDeleteId(null)
+    loadData()
   }
 
   // Sort scores by descending score just for display
@@ -57,9 +87,14 @@ export function AdminDashboard() {
           <Button 
             variant={activeTab === 'queue' ? 'primary' : 'secondary'}
             onClick={() => setActiveTab('queue')}
-            className="flex-1 text-[10px]"
+            className="flex-1 text-[10px] relative"
           >
             Queue
+            {waitingCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-blood-500 text-[8px] text-white">
+                {waitingCount}
+              </span>
+            )}
           </Button>
         </div>
 
@@ -97,18 +132,18 @@ export function AdminDashboard() {
                   <span className="font-display text-sm text-parchment truncate w-24">{entry.name}</span>
                   <div className="flex gap-2">
                     <button 
-                      onClick={() => {
-                        setQueueStatus(entry.id, 'rejected')
-                        setQueue(getQueue())
+                      onClick={async () => {
+                        await supabase.from('queue').update({ status: 'rejected' }).eq('id', entry.id)
+                        loadData()
                       }}
                       className="font-display text-[10px] text-blood-500 hover:text-blood-400 transition-colors px-2 py-1 border border-blood-500/50 rounded"
                     >
                       REJECT
                     </button>
                     <button 
-                      onClick={() => {
-                        setQueueStatus(entry.id, 'approved')
-                        setQueue(getQueue())
+                      onClick={async () => {
+                        await supabase.from('queue').update({ status: 'approved' }).eq('id', entry.id)
+                        loadData()
                       }}
                       className="font-display text-[10px] text-royal-500 hover:text-royal-400 transition-colors px-2 py-1 border border-royal-500/50 bg-royal-500/10 rounded"
                     >
@@ -144,11 +179,7 @@ export function AdminDashboard() {
               </Button>
               <Button 
                 variant="danger" 
-                onClick={() => {
-                  deleteScore(confirmDeleteId)
-                  setScores(getScores())
-                  setConfirmDeleteId(null)
-                }}
+                onClick={() => handleDelete(confirmDeleteId)}
               >
                 DELETE
               </Button>
