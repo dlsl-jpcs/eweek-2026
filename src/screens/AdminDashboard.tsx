@@ -61,8 +61,8 @@ export function AdminDashboard() {
   const displayScores = [...scores].sort((a, b) => b.score - a.score)
 
   return (
-    <Screen className="bg-[radial-gradient(circle_at_50%_0%,var(--color-forest-700),var(--color-forest-950)_80%)] p-4">
-      <div className="flex h-full flex-col gap-4">
+    <div className="h-full w-full bg-[radial-gradient(circle_at_50%_0%,var(--color-forest-700),var(--color-forest-950)_80%)] p-4 flex flex-col overflow-hidden">
+      <div className="flex flex-1 flex-col gap-4 min-h-0">
         {/* Header */}
         <div className="mt-6 flex items-center justify-between">
           <h1 className="font-display text-xl text-bronze-300 tracking-wider">Dashboard</h1>
@@ -187,6 +187,6 @@ export function AdminDashboard() {
           </Card>
         </div>
       )}
-    </Screen>
+    </div>
   )
 }
