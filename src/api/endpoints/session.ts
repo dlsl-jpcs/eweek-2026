@@ -94,6 +94,6 @@ export async function createSession(
   throw new Error('Queue wait timed out.')
 }
 
-export async function getSessionStatus(token: string): Promise<SessionStatus> {
+export async function getSessionStatus(_token: string): Promise<SessionStatus> {
   return { state: 'accepted' }
 }

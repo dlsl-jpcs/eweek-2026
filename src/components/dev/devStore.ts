@@ -16,6 +16,7 @@ export interface DevSettings {
   debugDraw: boolean
   showFps: boolean
   /** Fixed engine seed for reproducible runs; empty means random. */
+  seed: string
   /** Shortens the round so the results screen is quick to reach. */
   roundSeconds: number | null
 }

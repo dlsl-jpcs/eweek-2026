@@ -7,10 +7,7 @@ import type {
   SubmitScoreResult,
 } from '../types'
 import {
-  MOCK_CODES,
   addScore,
-  getUsedCodes,
-  markCodeUsed,
   rankedScores,
   addToQueue,
   getQueue,

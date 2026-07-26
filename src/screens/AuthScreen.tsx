@@ -7,7 +7,6 @@ import { Button } from "../components/ui/Button";
 import { TextField } from "../components/ui/TextField";
 
 const NAME_MAX = 16;
-const CODE_MAX = 12;
 
 export function AuthScreen() {
   const { state, dispatch } = useSession();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createSession } from '../api/endpoints/session'
 import { useSession } from '../app/useSession'
 import { Screen } from '../components/layout/Screen'
