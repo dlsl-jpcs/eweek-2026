@@ -32,11 +32,11 @@ export const DEV_DEFAULTS: DevSettings = {
   roundSeconds: null,
 }
 
-/** Dev tooling is compiled out of production unless explicitly requested with ?dev=1. */
+/** Dev tooling is compiled out of production unless explicitly requested with ?dev=062306. */
 export const DEV_ENABLED =
   import.meta.env.DEV ||
   (typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).has('dev'))
+    new URLSearchParams(window.location.search).get('dev') === '062306')
 
 let settings: DevSettings = { ...DEV_DEFAULTS }
 const listeners = new Set<() => void>()
