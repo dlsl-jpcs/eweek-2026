@@ -68,7 +68,7 @@ export function ResultsScreen() {
         <Meander className="mt-3 opacity-70" />
       </header>
 
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <StatTile label="Streak" value={run?.bestStreak ?? 0} accent />
         <StatTile label="Slain" value={run?.kills ?? 0} />
         <StatTile label="Innocents" value={run?.friendlyHits ?? 0} />
