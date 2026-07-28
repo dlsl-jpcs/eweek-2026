@@ -76,17 +76,22 @@ export function AuthScreen() {
           submit();
         }}
       >
-        <TextField
-          variant="pill"
-          label="Hunter's Name"
-          value={name}
-          maxLength={NAME_MAX}
-          autoComplete="off"
-          autoCapitalize="words"
-          placeholder="ARTEMIS"
-          error={nameError}
-          onChange={(e) => setName(e.target.value)}
-        />
+        <div className="flex flex-col gap-2">
+          <TextField
+            variant="pill"
+            label="Hunter's Name"
+            value={name}
+            maxLength={NAME_MAX}
+            autoComplete="off"
+            autoCapitalize="words"
+            placeholder="ARTEMIS"
+            error={nameError}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <p className="text-center font-display text-[7px] tracking-widest text-blood-500 uppercase animate-pulse">
+            * Please use your real name
+          </p>
+        </div>
 
 
         {state.error && (

@@ -13,6 +13,8 @@ const ERROR_TARGETS = ['none', 'session', 'score', 'leaderboard', 'all'] as cons
 /** Floating development console: jump phases, shape API behaviour, debug the canvas. */
 export function DevPanel() {
   const [open, setOpen] = useState(false)
+  const [customName, setCustomName] = useState('')
+  const [customScore, setCustomScore] = useState(5000)
   const { state, dispatch } = useSession()
   const dev = useDevSettings()
 
@@ -104,6 +106,42 @@ export function DevPanel() {
             }}>
               Clear All Data (Wipe)
             </DevButton>
+          </DevSection>
+
+          <DevSection title="Custom Score">
+            <input 
+              type="text" 
+              placeholder="Player Name" 
+              value={customName}
+              onChange={e => setCustomName(e.target.value)}
+              className="w-full bg-ink-900 border border-bronze-500/30 p-1.5 text-[10px] text-parchment mb-1 placeholder:text-mist/50 outline-none focus:border-bronze-500"
+            />
+            <input 
+              type="number" 
+              placeholder="Score" 
+              value={customScore}
+              onChange={e => setCustomScore(Number(e.target.value))}
+              className="w-full bg-ink-900 border border-bronze-500/30 p-1.5 text-[10px] text-parchment mb-2 placeholder:text-mist/50 outline-none focus:border-bronze-500"
+            />
+            <div className="grid grid-cols-2 gap-1.5">
+              <DevButton onClick={async () => {
+                if (!customName.trim()) return;
+                await supabase.from('scores').insert([{
+                  display_name: customName,
+                  score: customScore,
+                  best_streak: 5,
+                  run_id: crypto.randomUUID()
+                }])
+              }}>
+                + Add Score
+              </DevButton>
+              <DevButton onClick={async () => {
+                if (!customName.trim()) return;
+                await supabase.from('scores').delete().eq('display_name', customName)
+              }}>
+                - Del by Name
+              </DevButton>
+            </div>
           </DevSection>
 
           <DevSection title="Admin">
