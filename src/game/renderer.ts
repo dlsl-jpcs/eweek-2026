@@ -38,10 +38,17 @@ function getCreatureImage(creatureId: string): HTMLImageElement | null {
   return img;
 }
 
+const LABEL_COLORS: Record<Effect["kind"], string> = {
+  kill: "#ffd166",
+  penalty: "#ff8080",
+  spare: "#7cc189",
+  miss: "#ffd166",
+};
+
 /** Transient visual feedback owned by the loop, not the simulation. */
 export interface Effect {
   id: number;
-  kind: "kill" | "penalty" | "miss";
+  kind: "kill" | "penalty" | "spare" | "miss";
   x: number;
   y: number;
   bornAtMs: number;
@@ -292,6 +299,12 @@ export class Renderer {
       ctx.moveTo(x + r, y - r);
       ctx.lineTo(x - r, y + r);
       ctx.stroke();
+    } else if (effect.kind === "spare") {
+      ctx.strokeStyle = "#7cc189";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 14 + t * 24, 0, Math.PI * 2);
+      ctx.stroke();
     } else {
       ctx.fillStyle = "rgba(240,235,215,0.6)";
       ctx.fillRect(x - 3, y - 3, 6, 6);
@@ -302,7 +315,7 @@ export class Renderer {
       ctx.textAlign = "center";
       ctx.lineWidth = 4;
       ctx.strokeStyle = "rgba(0,0,0,0.75)";
-      ctx.fillStyle = effect.kind === "penalty" ? "#ff8080" : "#ffd166";
+      ctx.fillStyle = LABEL_COLORS[effect.kind];
       ctx.strokeText(effect.label, x, y - rise);
       ctx.fillText(effect.label, x, y - rise);
     }

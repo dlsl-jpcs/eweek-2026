@@ -8,6 +8,13 @@ import { Pill } from '../components/ui/Pill'
 import { GAME_CONFIG } from '../game/config'
 import { FRIENDLIES, HOSTILES, type Creature } from '../game/creatures'
 
+const NO_BREAK_SPACE = String.fromCharCode(0xa0)
+
+/** Stops a narrow pill from wrapping in the middle of a phrase like "Hit −250". */
+function keepTogether(phrase: string): string {
+  return phrase.split(' ').join(NO_BREAK_SPACE)
+}
+
 export function MechanicsScreen() {
   const { state, dispatch } = useSession()
   const seconds = GAME_CONFIG.durationMs / 1000
@@ -34,7 +41,12 @@ export function MechanicsScreen() {
       <Roster
         tone="friendly"
         title="Friendly creatures"
-        subtitle={`−${GAME_CONFIG.friendlyPenalty} · combo lost`}
+        subtitle={[
+          `Spare +${GAME_CONFIG.friendlySparePoints} × combo`,
+          `Hit −${GAME_CONFIG.friendlyPenalty}`,
+        ]
+          .map(keepTogether)
+          .join(', ')}
         creatures={FRIENDLIES}
       />
 
@@ -45,6 +57,10 @@ export function MechanicsScreen() {
         <ul className="mt-3 flex flex-col gap-2 font-display text-[9px] leading-relaxed text-mist">
           <li>Tap a creature to loose an arrow. You have {seconds} seconds.</li>
           <li>Each beast felled in a row raises your combo — and your points.</li>
+          <li>
+            Let an innocent slip away unharmed and earn {GAME_CONFIG.friendlySparePoints} points
+            times your combo. Your combo is kept.
+          </li>
           <li>
             A miss, an escaped beast, or a slain innocent breaks the combo to
             nothing.

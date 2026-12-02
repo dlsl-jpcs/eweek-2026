@@ -8,6 +8,12 @@ export const GAME_CONFIG = {
   hostileBasePoints: 100,
   /** Flat deduction for shooting a friendly. */
   friendlyPenalty: 250,
+  /**
+   * Reward when a friendly retreats untouched, multiplied by the combo like a hit, so restraint
+   * scores too and a round with few beasts is not simply unlucky. Does not raise or break the
+   * combo. Keep it a multiple of 50: supabase/rls.sql rejects scores that are not.
+   */
+  friendlySparePoints: 50,
   /** Combo caps out so late-round scores stay in a sane range. */
   maxCombo: 20,
 

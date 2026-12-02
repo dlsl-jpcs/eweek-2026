@@ -46,6 +46,7 @@ export type EngineEvent =
   | { type: 'friendlyHit'; target: Target; penalty: number }
   | { type: 'miss'; x: number; y: number }
   | { type: 'escape'; target: Target }
+  | { type: 'spare'; target: Target; points: number }
   | { type: 'comboBreak'; from: number }
   | { type: 'end' }
 

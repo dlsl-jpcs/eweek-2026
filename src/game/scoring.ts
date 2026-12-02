@@ -10,10 +10,19 @@ export const INITIAL_SCORE: ScoreState = {
   friendlyHits: 0,
 }
 
+/** The multiplier the HUD shows and every reward uses at the given combo. */
+export function multiplierFor(combo: number): number {
+  return Math.min(combo + 1, GAME_CONFIG.maxCombo)
+}
+
 /** Points awarded for the next hostile hit at the given combo. */
 export function pointsFor(combo: number): number {
-  const multiplier = Math.min(combo + 1, GAME_CONFIG.maxCombo)
-  return GAME_CONFIG.hostileBasePoints * multiplier
+  return GAME_CONFIG.hostileBasePoints * multiplierFor(combo)
+}
+
+/** Points awarded for a friendly that retreats untouched at the given combo. */
+export function sparePointsFor(combo: number): number {
+  return GAME_CONFIG.friendlySparePoints * multiplierFor(combo)
 }
 
 export function applyHostileHit(state: ScoreState): ScoreState {
@@ -35,6 +44,11 @@ export function applyFriendlyHit(state: ScoreState): ScoreState {
     combo: 0,
     friendlyHits: state.friendlyHits + 1,
   }
+}
+
+/** A friendly that retreated untouched: multiplied like a hit, but the combo stays put. */
+export function applySpare(state: ScoreState): ScoreState {
+  return { ...state, score: state.score + sparePointsFor(state.combo) }
 }
 
 /** An arrow that hits nothing. */

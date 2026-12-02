@@ -211,6 +211,15 @@ export function useGameLoop(
             bornAtMs: snapshot.elapsedMs,
             label: `−${event.penalty}`,
           });
+        } else if (event.type === "spare") {
+          effects.push({
+            id: (effectId += 1),
+            kind: "spare",
+            x: event.target.x,
+            y: event.target.y,
+            bornAtMs: snapshot.elapsedMs,
+            label: effectLabel(event.points),
+          });
         } else if (event.type === "miss") {
           effects.push({
             id: (effectId += 1),

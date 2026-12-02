@@ -6,7 +6,9 @@ import {
   applyFriendlyHit,
   applyHostileHit,
   applyMiss,
+  applySpare,
   pointsFor,
+  sparePointsFor,
 } from './scoring'
 import { createTarget, difficultyAt, nextSpawnDelay } from './spawner'
 import type { EngineEvent, ScoreState, Shot, Snapshot, Target } from './types'
@@ -182,6 +184,10 @@ export class GameEngine {
           this.breakCombo()
           this.score = applyEscape(this.score)
           this.events.push({ type: 'escape', target })
+        } else {
+          const points = sparePointsFor(this.score.combo)
+          this.score = applySpare(this.score)
+          this.events.push({ type: 'spare', target, points })
         }
         continue
       }

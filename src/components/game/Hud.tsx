@@ -1,4 +1,4 @@
-import { GAME_CONFIG } from '../../game/config'
+import { multiplierFor } from '../../game/scoring'
 import type { HudState } from '../../game/useGameLoop'
 import { formatSeconds } from '../../utils/format'
 
@@ -26,7 +26,7 @@ export function Hud({ hud }: { hud: HudState }) {
           <p
             className={`font-display text-[22px] leading-none text-pixel-outline ${comboColor(hud.combo)}`}
           >
-            ×{Math.min(hud.combo + 1, GAME_CONFIG.maxCombo)}
+            ×{multiplierFor(hud.combo)}
           </p>
           <p className="mt-1 font-display text-[7px] tracking-widest text-parchment/80 uppercase text-pixel-shadow">
             Combo
