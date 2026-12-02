@@ -99,6 +99,7 @@ set search_path = ''
 as $$
 declare
   v_name text := btrim(p_name);
+  v_player_id uuid;
 begin
   if not private.is_admin_pin(p_pin) then
     raise exception 'Invalid admin PIN' using errcode = '28P01';
@@ -113,8 +114,13 @@ begin
     raise exception 'Streak must be 0-20' using errcode = '22023';
   end if;
 
+  -- scores.player_id references queue.id, so a manual entry gets its own approved queue row.
+  insert into public.queue (name, status)
+  values (v_name, 'approved')
+  returning id into v_player_id;
+
   insert into public.scores (player_id, display_name, score, best_streak, run_id)
-  values (gen_random_uuid(), v_name, p_score, p_best_streak, gen_random_uuid()::text);
+  values (v_player_id, v_name, p_score, p_best_streak, gen_random_uuid()::text);
 end;
 $$;
 
@@ -132,9 +138,21 @@ grant execute on function public.admin_add_score(text, text, integer, integer) t
 alter table public.queue enable row level security;
 alter table public.scores enable row level security;
 
-drop policy if exists "queue is readable" on public.queue;
-drop policy if exists "players join the queue as waiting" on public.queue;
-drop policy if exists "players leave the queue while waiting" on public.queue;
+-- Policies are OR-ed together, so any older permissive policy (e.g. "allow all") would undo the
+-- ones below. This file is the complete policy set for both tables: drop everything first.
+do $$
+declare
+  p record;
+begin
+  for p in
+    select policyname, tablename
+    from pg_policies
+    where schemaname = 'public' and tablename in ('queue', 'scores')
+  loop
+    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
+  end loop;
+end;
+$$;
 
 create policy "queue is readable"
   on public.queue for select
@@ -154,15 +172,13 @@ create policy "players leave the queue while waiting"
 
 -- No update policy: only admin_set_queue_status can change a status.
 
-drop policy if exists "scores are readable" on public.scores;
-drop policy if exists "approved players submit plausible scores" on public.scores;
-
 create policy "scores are readable"
   on public.scores for select
   to anon, authenticated
   using (true);
 
--- Bounds come from src/game/config.ts: points are multiples of 50 (100 per hit, 250 penalty),
+-- Bounds come from src/game/config.ts: points are multiples of 50 (100 per hit, 50 per spared
+-- friendly, 250 penalty),
 -- the combo caps at 20, and a 60-second round cannot spawn enough hostiles to pass ~200,000.
 create policy "approved players submit plausible scores"
   on public.scores for insert
