@@ -18,8 +18,7 @@ npm run lint      # eslint .
 npm run preview   # serve the production build
 ```
 
-There is no test runner. `npx tsc -b` passes; `npm run lint` currently has pre-existing errors in
-`src/screens/AdminDashboard.tsx` and `src/screens/PublicLeaderboard.tsx`.
+There is no test runner, so `npm run lint` and `npm run build` are the checks; both pass clean.
 
 Environment (in `.env`): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. `.env.example` is stale —
 the `VITE_USE_MOCK` / `VITE_API_BASE` it lists are no longer read by anything that runs.

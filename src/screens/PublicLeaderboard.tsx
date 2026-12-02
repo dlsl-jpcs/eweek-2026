@@ -8,15 +8,21 @@ const MEDALS = ['🥇', '🥈', '🥉']
 
 export function PublicLeaderboard() {
   const [board, setBoard] = useState<Leaderboard | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   useEffect(() => {
     const load = async () => {
       try {
         const next = await getLeaderboard(15)
         setBoard(next)
-      } catch (e) {}
+        setLoadFailed(false)
+      } catch (error: unknown) {
+        // Keep showing the last good board; the next poll retries.
+        console.error('Leaderboard refresh failed', error)
+        setLoadFailed(true)
+      }
     }
-    
+
     // Load immediately, then poll every 5 seconds
     load()
     const interval = setInterval(load, 5000)
@@ -26,7 +32,13 @@ export function PublicLeaderboard() {
   if (!board) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_50%_0%,var(--color-forest-700),var(--color-forest-950)_80%)]">
-        <Spinner label="Loading Leaderboard..." />
+        {loadFailed ? (
+          <p className="max-w-[32ch] text-center font-display text-sm uppercase leading-loose tracking-widest text-mist">
+            Could not reach the leaderboard. Retrying every 5 seconds.
+          </p>
+        ) : (
+          <Spinner label="Loading Leaderboard..." />
+        )}
       </div>
     )
   }

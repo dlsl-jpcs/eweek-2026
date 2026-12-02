@@ -131,7 +131,7 @@ const playBgm = () => {
 
 const stopBgm = () => {
   if (bgmSourceNode) {
-    try { bgmSourceNode.stop(); } catch (e) {}
+    bgmSourceNode.stop();
     bgmSourceNode.disconnect();
     bgmSourceNode = null;
   }

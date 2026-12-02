@@ -7,43 +7,81 @@ import { supabase } from '../api/supabase'
 import type { StoredScore } from '../api/mock/db'
 import type { QueueEntry } from '../api/mock/db'
 
+type DashboardTab = 'leaderboard' | 'queue'
+
+interface DashboardData {
+  waitingCount: number
+  queue?: QueueEntry[]
+  scores?: StoredScore[]
+}
+
+async function fetchDashboard(tab: DashboardTab): Promise<DashboardData> {
+  const { count } = await supabase
+    .from('queue')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'waiting')
+  const waitingCount = count || 0
+
+  if (tab === 'queue') {
+    const { data } = await supabase.from('queue').select('*').order('created_at', { ascending: true })
+    return { waitingCount, queue: data ? (data as QueueEntry[]) : undefined }
+  }
+
+  const { data } = await supabase
+    .from('scores')
+    .select('*')
+    .order('score', { ascending: false })
+    .order('best_streak', { ascending: false })
+    .order('created_at', { ascending: true })
+  return {
+    waitingCount,
+    scores: data?.map((s, i) => ({
+      playerId: s.player_id,
+      displayName: s.display_name,
+      score: s.score,
+      bestStreak: s.best_streak,
+      rank: i + 1,
+      createdAt: new Date(s.created_at).getTime(),
+      runId: s.run_id,
+    })),
+  }
+}
+
 export function AdminDashboard() {
   const { dispatch } = useSession()
   const [scores, setScores] = useState<StoredScore[]>([])
   const [queue, setQueue] = useState<QueueEntry[]>([])
   const [waitingCount, setWaitingCount] = useState(0)
-  const [activeTab, setActiveTab] = useState<'leaderboard' | 'queue'>('leaderboard')
+  const [activeTab, setActiveTab] = useState<DashboardTab>('leaderboard')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
-  const loadData = async () => {
-    const { count } = await supabase.from('queue').select('*', { count: 'exact', head: true }).eq('status', 'waiting')
-    setWaitingCount(count || 0)
-
-    if (activeTab === 'queue') {
-      const { data } = await supabase.from('queue').select('*').order('created_at', { ascending: true })
-      if (data) setQueue(data as QueueEntry[])
-    } else {
-      const { data } = await supabase.from('scores').select('*').order('score', { ascending: false }).order('best_streak', { ascending: false }).order('created_at', { ascending: true })
-      if (data) {
-        setScores(data.map((s, i) => ({
-          playerId: s.player_id,
-          displayName: s.display_name,
-          score: s.score,
-          bestStreak: s.best_streak,
-          rank: i + 1,
-          createdAt: new Date(s.created_at).getTime(),
-          runId: s.run_id
-        })))
-      }
-    }
-  }
+  const reload = () => setReloadKey((n) => n + 1)
 
   // Poll the active tab's data every 1 second so the admin sees live updates
   useEffect(() => {
-    loadData()
-    const interval = setInterval(loadData, 1000)
-    return () => clearInterval(interval)
-  }, [activeTab])
+    let cancelled = false
+
+    const load = () => {
+      fetchDashboard(activeTab).then((result) => {
+        // A response for a tab the admin already left must not overwrite the current one.
+        if (cancelled) return
+        setWaitingCount(result.waitingCount)
+        if (result.queue) setQueue(result.queue)
+        if (result.scores) setScores(result.scores)
+      }).catch((error: unknown) => {
+        // The next poll retries in a second, so log instead of interrupting the admin.
+        console.error('Admin dashboard refresh failed', error)
+      })
+    }
+
+    load()
+    const interval = setInterval(load, 1000)
+    return () => {
+      cancelled = true
+      clearInterval(interval)
+    }
+  }, [activeTab, reloadKey])
 
   const handleLogout = () => {
     dispatch({ type: 'dev/setPhase', phase: 'auth' })
@@ -53,7 +91,7 @@ export function AdminDashboard() {
     await supabase.from('scores').delete().eq('run_id', id)
     await supabase.from('scores').delete().eq('player_id', id)
     setConfirmDeleteId(null)
-    loadData()
+    reload()
   }
 
   // Sort scores by descending score just for display
@@ -133,7 +171,7 @@ export function AdminDashboard() {
                     <button 
                       onClick={async () => {
                         await supabase.from('queue').update({ status: 'rejected' }).eq('id', entry.id)
-                        loadData()
+                        reload()
                       }}
                       className="font-display text-[10px] text-blood-500 hover:text-blood-400 transition-colors px-2 py-1 border border-blood-500/50 rounded"
                     >
@@ -142,7 +180,7 @@ export function AdminDashboard() {
                     <button 
                       onClick={async () => {
                         await supabase.from('queue').update({ status: 'approved' }).eq('id', entry.id)
-                        loadData()
+                        reload()
                       }}
                       className="font-display text-[10px] text-royal-500 hover:text-royal-400 transition-colors px-2 py-1 border border-royal-500/50 bg-royal-500/10 rounded"
                     >

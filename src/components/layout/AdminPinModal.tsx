@@ -5,14 +5,13 @@ import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
 
 export function AdminPinModal() {
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpen, setIsOpen] = useState(() => window.location.pathname === '/admin')
   const [pin, setPin] = useState('')
   const [error, setError] = useState(false)
   const { dispatch } = useSession()
 
   useEffect(() => {
     if (window.location.pathname === '/admin') {
-      setIsOpen(true)
       // Clean up the URL visually so they are on the standard path
       window.history.replaceState({}, '', '/')
     }

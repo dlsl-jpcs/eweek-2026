@@ -1,5 +1,5 @@
 import { supabase } from '../supabase'
-import type { CreateSessionRequest, PlayerSession, SessionStatus } from '../types'
+import type { CreateSessionRequest, PlayerSession } from '../types'
 
 export async function createSession(
   req: CreateSessionRequest,
@@ -92,8 +92,4 @@ export async function createSession(
   }
 
   throw new Error('Queue wait timed out.')
-}
-
-export async function getSessionStatus(_token: string): Promise<SessionStatus> {
-  return { state: 'accepted' }
 }

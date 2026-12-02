@@ -6,13 +6,6 @@ export interface PlayerSession {
   displayName: string
 }
 
-export type SessionStatusState = 'validating' | 'accepted' | 'rejected'
-
-export interface SessionStatus {
-  state: SessionStatusState
-  reason?: string
-}
-
 export interface CreateSessionRequest {
   name: string
 }
