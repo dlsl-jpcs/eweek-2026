@@ -18,6 +18,11 @@ export interface SessionState {
   submission: SubmitScoreResult | null
   /** Held in memory after the server accepts it; every admin write sends it again. */
   adminPin: string | null
+  /**
+   * Local-clock ms when a synchronized event-session round begins, so every waiting phone counts
+   * down to the same moment. null for a normal, self-started round.
+   */
+  roundStartsAt: number | null
 }
 
 export type SessionAction =
@@ -26,6 +31,8 @@ export type SessionAction =
   | { type: 'auth/granted'; player: PlayerSession }
   | { type: 'auth/rejected'; reason: string }
   | { type: 'briefing/start' }
+  /** An event session's round was started by the admin; the waiting area counts down to it. */
+  | { type: 'round/scheduled'; startsAt: number }
   | { type: 'countdown/done' }
   | { type: 'run/finished'; run: RunSummary }
   | { type: 'submit/resolved'; result: SubmitScoreResult }
@@ -47,6 +54,7 @@ export const initialSessionState: SessionState = {
   run: null,
   submission: null,
   adminPin: null,
+  roundStartsAt: null,
 }
 
 /** Applies a phase change only when the flow allows it, so stray events can't strand a screen. */
@@ -75,7 +83,13 @@ export function sessionReducer(
       return advance({ ...state, player: null, error: action.reason }, 'auth')
 
     case 'briefing/start':
-      return advance({ ...state, run: null, submission: null }, 'countdown')
+      return advance({ ...state, run: null, submission: null, roundStartsAt: null }, 'countdown')
+
+    case 'round/scheduled':
+      return advance(
+        { ...state, run: null, submission: null, roundStartsAt: action.startsAt },
+        'countdown',
+      )
 
     case 'countdown/done':
       return advance(state, 'playing')
@@ -90,7 +104,7 @@ export function sessionReducer(
       return { ...state, submission: null }
 
     case 'session/replay':
-      return advance({ ...state, run: null, submission: null }, 'briefing')
+      return advance({ ...state, run: null, submission: null, roundStartsAt: null }, 'briefing')
 
     case 'session/reset':
       return initialSessionState

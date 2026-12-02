@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { ManualScore } from '../../api/endpoints/admin'
+import { boardLabel, parseEventSessionId } from '../../api/endpoints/eventSessions'
+import { EVENT_SESSION_IDS, type EventSessionId } from '../../api/types'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { TextField } from '../ui/TextField'
@@ -9,7 +11,12 @@ const MAX_SCORE = 250_000
 const SCORE_STEP = 50
 const MAX_STREAK = 20
 
-function validate(name: string, score: string, streak: string): ManualScore | string {
+function validate(
+  name: string,
+  score: string,
+  streak: string,
+  sessionId: EventSessionId | null,
+): ManualScore | string {
   const trimmed = name.trim()
   if (trimmed.length < 2 || trimmed.length > 16) return 'Name must be 2–16 characters.'
 
@@ -24,7 +31,7 @@ function validate(name: string, score: string, streak: string): ManualScore | st
     return `Streak must be a whole number from 0 to ${MAX_STREAK}.`
   }
 
-  return { name: trimmed, score: scoreValue, bestStreak: streakValue }
+  return { name: trimmed, score: scoreValue, bestStreak: streakValue, sessionId }
 }
 
 interface AddScoreFormProps {
@@ -36,6 +43,7 @@ export function AddScoreForm({ onAdd, onClose }: AddScoreFormProps) {
   const [name, setName] = useState('')
   const [score, setScore] = useState('')
   const [streak, setStreak] = useState('')
+  const [sessionId, setSessionId] = useState<EventSessionId | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -43,7 +51,7 @@ export function AddScoreForm({ onAdd, onClose }: AddScoreFormProps) {
     event.preventDefault()
     if (saving) return
 
-    const entry = validate(name, score, streak)
+    const entry = validate(name, score, streak, sessionId)
     if (typeof entry === 'string') {
       setError(entry)
       return
@@ -93,6 +101,23 @@ export function AddScoreForm({ onAdd, onClose }: AddScoreFormProps) {
             value={streak}
             onChange={(e) => setStreak(e.target.value)}
           />
+          <label className="flex flex-col gap-2">
+            <span className="font-display text-[10px] tracking-widest text-bronze-300 uppercase">
+              Board
+            </span>
+            <select
+              value={sessionId ?? ''}
+              onChange={(e) => setSessionId(parseEventSessionId(e.target.value))}
+              className="w-full border-2 border-forest-700 bg-ink-800/85 px-4 py-3.5 text-parchment focus:border-bronze-500 focus:outline-none"
+            >
+              <option value="">Main leaderboard</option>
+              {EVENT_SESSION_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {boardLabel(id)}
+                </option>
+              ))}
+            </select>
+          </label>
           {error && (
             <p role="alert" className="text-center font-display text-[10px] leading-relaxed tracking-widest text-blood-500 uppercase">
               {error}

@@ -62,6 +62,7 @@ export async function mockCreateSession(
         token: encodeToken(id, name),
         playerId: id,
         displayName: name,
+        sessionId: null,
       }
     }
     
@@ -80,6 +81,7 @@ export function mockDevSession(name = 'Dev Hunter'): PlayerSession {
     token: encodeToken('DEVMODE', name),
     playerId: 'player-DEVMODE',
     displayName: name,
+    sessionId: null,
   }
 }
 

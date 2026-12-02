@@ -6,15 +6,22 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../api/supabase'
 import { addScore, deleteScore, setQueueStatus, type ManualScore } from '../api/endpoints/admin'
 import { AddScoreForm } from '../components/admin/AddScoreForm'
+import { SessionsPanel } from '../components/admin/SessionsPanel'
+import { Pill } from '../components/ui/Pill'
+import { parseEventSessionId } from '../api/endpoints/eventSessions'
+import type { EventSessionId } from '../api/types'
 import type { StoredScore } from '../api/mock/db'
 import type { QueueEntry } from '../api/mock/db'
 
-type DashboardTab = 'leaderboard' | 'queue'
+type DashboardTab = 'leaderboard' | 'queue' | 'sessions'
+
+/** Every score from every board; sessionId tells which one (null is the main board). */
+type AdminScore = StoredScore & { sessionId: EventSessionId | null }
 
 interface DashboardData {
   waitingCount: number
   queue?: QueueEntry[]
-  scores?: StoredScore[]
+  scores?: AdminScore[]
 }
 
 async function fetchDashboard(tab: DashboardTab): Promise<DashboardData> {
@@ -28,6 +35,8 @@ async function fetchDashboard(tab: DashboardTab): Promise<DashboardData> {
     const { data } = await supabase.from('queue').select('*').order('created_at', { ascending: true })
     return { waitingCount, queue: data ? (data as QueueEntry[]) : undefined }
   }
+  // The sessions panel polls its own data.
+  if (tab === 'sessions') return { waitingCount }
 
   const { data } = await supabase
     .from('scores')
@@ -45,6 +54,7 @@ async function fetchDashboard(tab: DashboardTab): Promise<DashboardData> {
       rank: i + 1,
       createdAt: new Date(s.created_at).getTime(),
       runId: s.run_id,
+      sessionId: parseEventSessionId(s.session_id),
     })),
   }
 }
@@ -52,7 +62,7 @@ async function fetchDashboard(tab: DashboardTab): Promise<DashboardData> {
 export function AdminDashboard() {
   const { state, dispatch } = useSession()
   const { adminPin } = state
-  const [scores, setScores] = useState<StoredScore[]>([])
+  const [scores, setScores] = useState<AdminScore[]>([])
   const [queue, setQueue] = useState<QueueEntry[]>([])
   const [waitingCount, setWaitingCount] = useState(0)
   const [activeTab, setActiveTab] = useState<DashboardTab>('leaderboard')
@@ -158,11 +168,18 @@ export function AdminDashboard() {
               </span>
             )}
           </Button>
+          <Button
+            variant={activeTab === 'sessions' ? 'primary' : 'secondary'}
+            onClick={() => setActiveTab('sessions')}
+            className="flex-1 text-[10px]"
+          >
+            Sessions
+          </Button>
         </div>
 
         {!adminPin && (
           <p className="font-display text-[9px] leading-relaxed tracking-widest text-bronze-300 uppercase">
-            Read only. Open the dashboard with the admin PIN to admit, reject, add or delete.
+            Read only. Open the dashboard with the admin PIN to change anything.
           </p>
         )}
         {actionError && (
@@ -173,7 +190,9 @@ export function AdminDashboard() {
 
         {/* Content Area */}
         <Card className="flex-1 overflow-y-auto p-4 bg-black/40 border border-bronze-500/20">
-          {activeTab === 'leaderboard' ? (
+          {activeTab === 'sessions' ? (
+            <SessionsPanel locked={actionsLocked} pendingId={pendingId} onAction={runAdminAction} />
+          ) : activeTab === 'leaderboard' ? (
             <div className="flex flex-col gap-3">
               <button
                 onClick={() => setAddingScore(true)}
@@ -187,7 +206,10 @@ export function AdminDashboard() {
                 return (
                   <div key={id} className="flex items-center justify-between border-b border-white/10 pb-3 pt-1">
                     <div className="flex flex-col gap-1.5">
-                      <span className="font-display text-sm text-parchment truncate w-32">{score.displayName}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="font-display text-sm text-parchment truncate w-32">{score.displayName}</span>
+                        {score.sessionId && <Pill tone="gold">{score.sessionId}</Pill>}
+                      </span>
                       <span className="font-display text-[9px] text-bronze-300">
                         Score: {formatScore(score.score)} | Streak: {score.bestStreak}
                       </span>

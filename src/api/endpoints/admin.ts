@@ -1,4 +1,5 @@
 import { supabase } from '../supabase'
+import type { EventSessionId } from '../types'
 
 /**
  * Admin writes go through PIN-checked database functions (supabase/rls.sql);
@@ -47,6 +48,8 @@ export interface ManualScore {
   name: string
   score: number
   bestStreak: number
+  /** null for the main board. */
+  sessionId: EventSessionId | null
 }
 
 /** Adds a score by hand; the database applies the same bounds as a player submission. */
@@ -56,6 +59,30 @@ export async function addScore(pin: string, entry: ManualScore): Promise<void> {
     p_name: entry.name,
     p_score: entry.score,
     p_best_streak: entry.bestStreak,
+    p_session_id: entry.sessionId,
+  })
+  if (error) throw new Error(failureMessage(error))
+}
+
+/** Ready sends every new player to this session's waiting area; only one can be ready. */
+export async function setEventSessionState(
+  pin: string,
+  sessionId: EventSessionId,
+  state: 'inactive' | 'ready',
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_set_event_session_state', {
+    p_pin: pin,
+    p_id: sessionId,
+    p_state: state,
+  })
+  if (error) throw new Error(failureMessage(error))
+}
+
+/** Schedules a round a few seconds ahead; every waiting player starts it at the same moment. */
+export async function startEventSession(pin: string, sessionId: EventSessionId): Promise<void> {
+  const { error } = await supabase.rpc('admin_start_event_session', {
+    p_pin: pin,
+    p_id: sessionId,
   })
   if (error) throw new Error(failureMessage(error))
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { boardLabel } from "../api/endpoints/eventSessions";
 import { LEADERBOARD_SIZE, getLeaderboard } from "../api/endpoints/leaderboard";
 import type { Leaderboard } from "../api/types";
 import { useSession } from "../app/useSession";
@@ -23,11 +24,12 @@ export function ResultsScreen() {
   const [attempt, setAttempt] = useState(0);
 
   const { run, submission, player } = state;
+  const sessionId = player?.sessionId ?? null;
 
   useEffect(() => {
     let cancelled = false;
 
-    getLeaderboard(LEADERBOARD_SIZE, player?.playerId)
+    getLeaderboard(LEADERBOARD_SIZE, player?.playerId, sessionId)
       .then((next) => {
         if (!cancelled) {
           setBoard(next);
@@ -41,7 +43,7 @@ export function ResultsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [player, attempt]);
+  }, [player, sessionId, attempt]);
 
   const shots = run ? run.kills + run.misses + run.friendlyHits : 0;
   const aim = shots === 0 ? 0 : Math.round(((run?.kills ?? 0) / shots) * 100);
@@ -77,7 +79,7 @@ export function ResultsScreen() {
 
       <Card>
         <h2 className="mb-3 font-display text-[11px] tracking-wider text-bronze-300 uppercase">
-          Leaderboard
+          {boardLabel(sessionId)}
         </h2>
 
         {board ? (

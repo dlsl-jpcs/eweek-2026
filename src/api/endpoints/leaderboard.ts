@@ -1,18 +1,27 @@
 import { supabase } from '../supabase'
-import type { Leaderboard } from '../types'
+import type { EventSessionId, Leaderboard } from '../types'
 
 export const LEADERBOARD_SIZE = 5
+
+/**
+ * Every score on one board, best first. null is the main board; event session scores live only
+ * on their own board.
+ */
+export function boardScoresQuery(sessionId: EventSessionId | null) {
+  const query = supabase.from('scores').select('*')
+  const onBoard = sessionId === null ? query.is('session_id', null) : query.eq('session_id', sessionId)
+  return onBoard
+    .order('score', { ascending: false })
+    .order('best_streak', { ascending: false })
+    .order('created_at', { ascending: true })
+}
 
 export async function getLeaderboard(
   limit = LEADERBOARD_SIZE,
   playerId?: string,
+  sessionId: EventSessionId | null = null,
 ): Promise<Leaderboard> {
-  const { data: allScores } = await supabase
-    .from('scores')
-    .select('*')
-    .order('score', { ascending: false })
-    .order('best_streak', { ascending: false })
-    .order('created_at', { ascending: true })
+  const { data: allScores } = await boardScoresQuery(sessionId)
 
   if (!allScores) return { entries: [], me: null }
 

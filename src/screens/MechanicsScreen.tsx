@@ -2,6 +2,7 @@ import { useSession } from '../app/useSession'
 import { Screen } from '../components/layout/Screen'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { SessionWaiting } from '../components/game/SessionWaiting'
 import { CreatureBadge } from '../components/ui/CreatureBadge'
 import { Meander } from '../components/ui/Meander'
 import { Pill } from '../components/ui/Pill'
@@ -78,9 +79,13 @@ export function MechanicsScreen() {
         </p>
       </Card>
 
-      <Button onClick={() => dispatch({ type: 'briefing/start' })}>
-        Begin the Hunt
-      </Button>
+      {state.player?.sessionId ? (
+        <SessionWaiting sessionId={state.player.sessionId} />
+      ) : (
+        <Button onClick={() => dispatch({ type: 'briefing/start' })}>
+          Begin the Hunt
+        </Button>
+      )}
     </Screen>
   )
 }

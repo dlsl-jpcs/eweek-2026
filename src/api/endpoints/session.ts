@@ -1,5 +1,24 @@
 import { supabase } from '../supabase'
 import type { CreateSessionRequest, PlayerSession } from '../types'
+import { parseEventSessionId } from './eventSessions'
+
+interface JoinResult {
+  id: string
+  status: string
+  session_id: unknown
+}
+
+function isJoinResult(value: unknown): value is JoinResult {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'status' in value &&
+    typeof value.status === 'string' &&
+    'session_id' in value
+  )
+}
 
 export async function createSession(
   req: CreateSessionRequest,
@@ -10,15 +29,26 @@ export async function createSession(
     throw new Error('Name must be 2–16 characters.')
   }
 
-  const { data: queueData, error: queueError } = await supabase
-    .from('queue')
-    .insert([{ name }])
-    .select('id')
-    .single()
-    
-  if (queueError || !queueData) throw new Error('Failed to join queue.')
-  const id = queueData.id
-  
+  // The server decides: straight into a ready event session, or the normal admission queue.
+  const { data: joined, error: joinError } = await supabase.rpc('join_queue', { p_name: name })
+  if (joinError || !isJoinResult(joined)) throw new Error('Failed to join queue.')
+  const id = joined.id
+
+  if (joined.status === 'approved') {
+    // Players cannot delete an approved row, so a cancelled join leaves it behind; just stop here.
+    if (signal?.aborted) {
+      const error = new Error('Aborted')
+      error.name = 'AbortError'
+      throw error
+    }
+    return {
+      token: id,
+      playerId: id,
+      displayName: name,
+      sessionId: parseEventSessionId(joined.session_id),
+    }
+  }
+
   let cleanedUp = false
   const cleanup = () => {
     if (cleanedUp) return
@@ -77,6 +107,7 @@ export async function createSession(
           token: id,
           playerId: id,
           displayName: name,
+          sessionId: null,
         }
       }
       

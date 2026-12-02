@@ -1,9 +1,34 @@
 /** Wire contracts shared by the mock layer and the eventual live backend. */
 
+/** The event sessions in supabase/rls.sql; a null session means the main board. */
+export const EVENT_SESSION_IDS = ['IT', 'CS'] as const
+export type EventSessionId = (typeof EVENT_SESSION_IDS)[number]
+
 export interface PlayerSession {
   token: string
   playerId: string
   displayName: string
+  /** Set when the player joined while an event session was ready; they play in its rounds. */
+  sessionId: EventSessionId | null
+}
+
+export interface EventSession {
+  id: EventSessionId
+  label: string
+  state: 'inactive' | 'ready'
+  /** Server epoch ms when the latest round starts (or started); null before the first round. */
+  roundStartsAt: number | null
+  inRound: boolean
+  /** Players who joined since the session was set ready or since the last round was started. */
+  joined: number
+}
+
+export interface EventSessionStatus {
+  sessions: EventSession[]
+  /** Local clock minus server clock, in ms, measured on this request. */
+  clockOffsetMs: number
+  /** Round trip of the request; smaller trips give a more accurate offset. */
+  roundTripMs: number
 }
 
 export interface CreateSessionRequest {
