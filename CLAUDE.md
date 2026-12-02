@@ -36,9 +36,10 @@ validation, top-3 board). The code diverged; trust the code:
 ## Row-level security and admin writes
 
 `supabase/rls.sql` holds the policies and admin functions; it is applied by hand in the Supabase
-SQL editor and is the only schema file in the repo. The anon key can read both tables, join the
-queue as `waiting`, leave it while still `waiting`, and insert a score only for an approved player
-under that player's queue name, within bounds derived from `src/game/config.ts`. The same bounds
+SQL editor and is the only schema file in the repo. It is written to be re-run safely: it never
+resets the stored PIN. The anon key can read all tables, join the queue as `waiting`, leave it while
+still `waiting`, and insert a score only for an approved player under that player's queue name and
+event session, within bounds derived from `src/game/config.ts`. The same bounds
 appear in `admin_add_score` and in `src/components/admin/AddScoreForm.tsx`; if you change scoring
 or round length, update all three.
 
@@ -64,18 +65,37 @@ dispatch will appear to do nothing. `dev/setPhase` and `dev/signIn` deliberately
 `PhaseRouter.tsx` maps each phase to a screen in `src/screens/`.
 
 ### Supabase data flow (`src/api/endpoints/`)
-Schema is not in the repo; the code uses two tables:
-- `queue` — `id`, `name`, `status` (`waiting` | `approved` | `rejected`), `created_at`.
-  `createSession` inserts a row, then polls it every second (up to 300 s) until the admin approves or
-  rejects it from `AdminDashboard`. The queue row `id` becomes the player's `token`/`playerId`. On
-  abort or tab close it deletes its own row with a `keepalive` fetch.
-- `scores` — `player_id`, `display_name`, `score`, `best_streak`, `run_id` (unique; a duplicate
-  insert's `23505` is treated as success so retries are idempotent), `created_at`.
+The base tables were created outside the repo; `rls.sql` adds `event_sessions` and the `session_id`
+columns. The code uses:
+- `queue` — `id`, `name`, `status` (`waiting` | `approved` | `rejected`), `session_id`, `created_at`.
+  `createSession` calls the `join_queue` function. With no session ready the row is `waiting` and
+  the client polls it every second (up to 300 s) until the admin approves or rejects it from
+  `AdminDashboard`; while a session is ready the row comes back already `approved` with that
+  `session_id`. The queue row `id` becomes the player's `token`/`playerId`. On abort or tab close a
+  waiting player deletes its own row with a `keepalive` fetch.
+- `scores` — `player_id`, `display_name`, `score`, `best_streak`, `session_id`, `run_id` (unique; a
+  duplicate insert's `23505` is treated as success so retries are idempotent), `created_at`.
+- `event_sessions` — the `IT` and `CS` rows (see Event sessions below).
 
-Ranking order is `score desc, best_streak desc, created_at asc`, and it is repeated in
-`scores.ts`, `leaderboard.ts`, and `AdminDashboard.tsx` — change all three together.
+A null `session_id` is the main board; `IT` / `CS` are separate boards. `boardScoresQuery` in
+`leaderboard.ts` applies the board filter and the ranking order `score desc, best_streak desc,
+created_at asc`; `scores.ts` uses it, and `AdminDashboard.tsx` repeats the order, so change both.
 Both boards poll rather than use realtime: the admin dashboard every 1 s, `/leaderboard` every 5 s
-(it shows 15 rows).
+(15 rows of the main board, or the IT and CS boards side by side while a session is ready).
+
+### Event sessions
+The admin's Sessions tab (`SessionsPanel.tsx`) sets a session `ready` or `inactive` and starts a
+round, through `admin_set_event_session_state` and `admin_start_event_session`. Only one session can
+be ready (a partial unique index). Starting schedules `round_starts_at` six seconds ahead
+(`private.round_lead()`); a round counts as in progress for 80 s after that (`round_in_progress`),
+which assumes the 60 s `durationMs` in `config.ts`, so change both together.
+
+Session players skip the briefing button: `SessionWaiting` polls `event_session_status` every
+second, estimates this device's clock offset from the lowest-round-trip sample, and asks
+`decideRound` (`src/app/eventRound.ts`) whether to join, wait, skip a round already underway, or
+leave because the session closed. Joining dispatches `round/scheduled` with the start time in local
+clock terms, and `CountdownScreen` counts down to that moment so every phone starts together.
+After the round the session stays ready for the next group.
 
 `src/api/mock/` and `src/api/client.ts` / `config.ts` are leftovers from the pre-Supabase mock API.
 Only `mockDevSession` and the `QueueEntry` / `StoredScore` types are still imported.
