@@ -7,11 +7,15 @@ import { supabase } from '../supabase'
 
 /** Raised by the database functions when the PIN does not match. */
 const INVALID_PIN_CODE = '28P01'
+/** Raised when an argument is out of bounds; the message is written for the admin. */
+const INVALID_VALUE_CODE = '22023'
 
-function failureMessage(code: string | undefined): string {
-  return code === INVALID_PIN_CODE
-    ? 'The admin PIN was not accepted. Log out and sign in again.'
-    : 'The change did not save. Check the connection and try again.'
+function failureMessage(error: { code?: string; message: string }): string {
+  if (error.code === INVALID_PIN_CODE) {
+    return 'The admin PIN was not accepted. Log out and sign in again.'
+  }
+  if (error.code === INVALID_VALUE_CODE) return error.message
+  return 'The change did not save. Check the connection and try again.'
 }
 
 export async function checkAdminPin(pin: string): Promise<boolean> {
@@ -30,11 +34,28 @@ export async function setQueueStatus(
     p_id: queueId,
     p_status: status,
   })
-  if (error) throw new Error(failureMessage(error.code))
+  if (error) throw new Error(failureMessage(error))
 }
 
 /** Deletes one run by `run_id`, or every run of a player by `player_id`. */
 export async function deleteScore(pin: string, id: string): Promise<void> {
   const { error } = await supabase.rpc('admin_delete_score', { p_pin: pin, p_id: id })
-  if (error) throw new Error(failureMessage(error.code))
+  if (error) throw new Error(failureMessage(error))
+}
+
+export interface ManualScore {
+  name: string
+  score: number
+  bestStreak: number
+}
+
+/** Adds a score by hand; the database applies the same bounds as a player submission. */
+export async function addScore(pin: string, entry: ManualScore): Promise<void> {
+  const { error } = await supabase.rpc('admin_add_score', {
+    p_pin: pin,
+    p_name: entry.name,
+    p_score: entry.score,
+    p_best_streak: entry.bestStreak,
+  })
+  if (error) throw new Error(failureMessage(error))
 }

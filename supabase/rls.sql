@@ -6,8 +6,8 @@
 -- After this runs, the anon key can only:
 --   queue:  read rows, join as 'waiting' (name 2-16 chars), leave while still 'waiting'
 --   scores: read rows, insert a plausible score for an approved player under that player's name
--- Approving, rejecting and deleting go through the admin_* functions, which check the PIN
--- on the server.
+-- Approving, rejecting, deleting and manually adding scores go through the admin_* functions,
+-- which check the PIN on the server.
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -84,12 +84,48 @@ begin
 end;
 $$;
 
+-- Manual entry, e.g. re-entering a real score whose submission failed at the event.
+-- Uses the same bounds as player submissions so a typo cannot put an impossible score up.
+create or replace function public.admin_add_score(
+  p_pin text,
+  p_name text,
+  p_score integer,
+  p_best_streak integer
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_name text := btrim(p_name);
+begin
+  if not private.is_admin_pin(p_pin) then
+    raise exception 'Invalid admin PIN' using errcode = '28P01';
+  end if;
+  if char_length(v_name) not between 2 and 16 then
+    raise exception 'Name must be 2-16 characters' using errcode = '22023';
+  end if;
+  if p_score not between 0 and 250000 or p_score % 50 <> 0 then
+    raise exception 'Score must be 0-250000 and a multiple of 50' using errcode = '22023';
+  end if;
+  if p_best_streak not between 0 and 20 then
+    raise exception 'Streak must be 0-20' using errcode = '22023';
+  end if;
+
+  insert into public.scores (player_id, display_name, score, best_streak, run_id)
+  values (gen_random_uuid(), v_name, p_score, p_best_streak, gen_random_uuid()::text);
+end;
+$$;
+
 revoke all on function public.admin_check_pin(text) from public;
 revoke all on function public.admin_set_queue_status(text, uuid, text) from public;
 revoke all on function public.admin_delete_score(text, text) from public;
+revoke all on function public.admin_add_score(text, text, integer, integer) from public;
 grant execute on function public.admin_check_pin(text) to anon, authenticated;
 grant execute on function public.admin_set_queue_status(text, uuid, text) to anon, authenticated;
 grant execute on function public.admin_delete_score(text, text) to anon, authenticated;
+grant execute on function public.admin_add_score(text, text, integer, integer) to anon, authenticated;
 
 -- 3. Row-level security.
 

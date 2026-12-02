@@ -4,7 +4,8 @@ import { useSession } from '../app/useSession'
 import { formatScore } from '../utils/format'
 import { useEffect, useState } from 'react'
 import { supabase } from '../api/supabase'
-import { deleteScore, setQueueStatus } from '../api/endpoints/admin'
+import { addScore, deleteScore, setQueueStatus, type ManualScore } from '../api/endpoints/admin'
+import { AddScoreForm } from '../components/admin/AddScoreForm'
 import type { StoredScore } from '../api/mock/db'
 import type { QueueEntry } from '../api/mock/db'
 
@@ -59,6 +60,7 @@ export function AdminDashboard() {
   const [reloadKey, setReloadKey] = useState(0)
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [addingScore, setAddingScore] = useState(false)
   const actionsLocked = !adminPin || pendingId !== null
 
   const reload = () => setReloadKey((n) => n + 1)
@@ -104,6 +106,12 @@ export function AdminDashboard() {
     } finally {
       setPendingId(null)
     }
+  }
+
+  const handleAddScore = async (entry: ManualScore) => {
+    if (!adminPin) throw new Error('Open the dashboard with the admin PIN to add a score.')
+    await addScore(adminPin, entry)
+    reload()
   }
 
   const handleDelete = async (id: string) => {
@@ -154,7 +162,7 @@ export function AdminDashboard() {
 
         {!adminPin && (
           <p className="font-display text-[9px] leading-relaxed tracking-widest text-bronze-300 uppercase">
-            Read only. Open the dashboard with the admin PIN to admit, reject or delete.
+            Read only. Open the dashboard with the admin PIN to admit, reject, add or delete.
           </p>
         )}
         {actionError && (
@@ -167,6 +175,13 @@ export function AdminDashboard() {
         <Card className="flex-1 overflow-y-auto p-4 bg-black/40 border border-bronze-500/20">
           {activeTab === 'leaderboard' ? (
             <div className="flex flex-col gap-3">
+              <button
+                onClick={() => setAddingScore(true)}
+                disabled={actionsLocked}
+                className="self-start border border-bronze-500/50 px-2 py-1 font-display text-[10px] text-bronze-300 transition-colors hover:text-bronze-100 disabled:opacity-40"
+              >
+                + ADD SCORE
+              </button>
               {displayScores.map((score) => {
                 const id = score.runId || score.playerId
                 return (
@@ -227,6 +242,10 @@ export function AdminDashboard() {
           )}
         </Card>
       </div>
+
+      {addingScore && (
+        <AddScoreForm onAdd={handleAddScore} onClose={() => setAddingScore(false)} />
+      )}
 
       {/* Delete Confirmation Modal */}
       {confirmDeleteId && (

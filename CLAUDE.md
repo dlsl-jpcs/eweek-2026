@@ -38,8 +38,9 @@ validation, top-3 board). The code diverged; trust the code:
 `supabase/rls.sql` holds the policies and admin functions; it is applied by hand in the Supabase
 SQL editor and is the only schema file in the repo. The anon key can read both tables, join the
 queue as `waiting`, leave it while still `waiting`, and insert a score only for an approved player
-under that player's queue name, within bounds derived from `src/game/config.ts`. If you change
-scoring or round length, update those bounds too.
+under that player's queue name, within bounds derived from `src/game/config.ts`. The same bounds
+appear in `admin_add_score` and in `src/components/admin/AddScoreForm.tsx`; if you change scoring
+or round length, update all three.
 
 Every admin write goes through `src/api/endpoints/admin.ts`, which calls the `admin_*` database
 functions with the PIN. The PIN is checked server-side against a bcrypt hash in `private.admin_pin`;
