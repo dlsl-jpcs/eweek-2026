@@ -36,7 +36,6 @@ export function AdminPinModal() {
     const hashArray = Array.from(new Uint8Array(hashBuffer))
     const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
 
-    // Compares against the SHA-256 hash of "JpcsEWeek2627@!"
     if (hashHex === 'b8d7b7223b93121d0fdb8afc797bf55a8dda34b0b2510141f74ac0512b50a61d') {
       setIsOpen(false)
       dispatch({ type: 'dev/setPhase', phase: 'admin' })
