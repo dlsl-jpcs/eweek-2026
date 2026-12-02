@@ -6,15 +6,12 @@ import { devCommands } from './devCommands'
 import { DEV_ENABLED, resetDevSettings, setDevSettings } from './devStore'
 import { useDevSettings } from './useDevSettings'
 import { DevButton, DevSection, DevSlider, DevToggle } from './DevControls'
-import { supabase } from '../../api/supabase'
 
 const ERROR_TARGETS = ['none', 'session', 'score', 'leaderboard', 'all'] as const
 
 /** Floating development console: jump phases, shape API behaviour, debug the canvas. */
 export function DevPanel() {
   const [open, setOpen] = useState(false)
-  const [customName, setCustomName] = useState('')
-  const [customScore, setCustomScore] = useState(5000)
   const { state, dispatch } = useSession()
   const dev = useDevSettings()
 
@@ -74,73 +71,6 @@ export function DevPanel() {
                   {target === 'none' ? 'no errors' : `fail ${target}`}
                 </DevButton>
               ))}
-            </div>
-          </DevSection>
-
-          <DevSection title="Testing">
-            <DevButton onClick={async () => {
-              const names = ['Apollo', 'Athena', 'Hermes', 'Hades', 'Zeus', 'Ares', 'Poseidon', 'Demeter']
-              const newScores = Array.from({ length: 20 }).map(() => ({
-                display_name: `${names[Math.floor(Math.random() * names.length)]} ${Math.floor(Math.random() * 99)}`,
-                score: Math.floor(Math.random() * 10000),
-                best_streak: Math.floor(Math.random() * 20),
-                run_id: crypto.randomUUID()
-              }))
-              await supabase.from('scores').insert(newScores)
-            }}>
-              + Add 20 Test Scores
-            </DevButton>
-            <DevButton onClick={async () => {
-              const names = ['Aryl', 'Nicko', 'Dane', 'Shane', 'Ewan', 'Hunter']
-              const newQueue = Array.from({ length: 10 }).map(() => ({
-                name: `${names[Math.floor(Math.random() * names.length)]} ${Math.floor(Math.random() * 99)}`,
-                status: 'waiting'
-              }))
-              await supabase.from('queue').insert(newQueue)
-            }}>
-              + Add 10 to Queue
-            </DevButton>
-            <DevButton onClick={async () => {
-              await supabase.from('scores').delete().neq('score', -1)
-              await supabase.from('queue').delete().neq('status', 'nonexistent')
-            }}>
-              Clear All Data (Wipe)
-            </DevButton>
-          </DevSection>
-
-          <DevSection title="Custom Score">
-            <input 
-              type="text" 
-              placeholder="Player Name" 
-              value={customName}
-              onChange={e => setCustomName(e.target.value)}
-              className="w-full bg-ink-900 border border-bronze-500/30 p-1.5 text-[10px] text-parchment mb-1 placeholder:text-mist/50 outline-none focus:border-bronze-500"
-            />
-            <input 
-              type="number" 
-              placeholder="Score" 
-              value={customScore}
-              onChange={e => setCustomScore(Number(e.target.value))}
-              className="w-full bg-ink-900 border border-bronze-500/30 p-1.5 text-[10px] text-parchment mb-2 placeholder:text-mist/50 outline-none focus:border-bronze-500"
-            />
-            <div className="grid grid-cols-2 gap-1.5">
-              <DevButton onClick={async () => {
-                if (!customName.trim()) return;
-                await supabase.from('scores').insert([{
-                  display_name: customName,
-                  score: customScore,
-                  best_streak: 5,
-                  run_id: crypto.randomUUID()
-                }])
-              }}>
-                + Add Score
-              </DevButton>
-              <DevButton onClick={async () => {
-                if (!customName.trim()) return;
-                await supabase.from('scores').delete().eq('display_name', customName)
-              }}>
-                - Del by Name
-              </DevButton>
             </div>
           </DevSection>
 

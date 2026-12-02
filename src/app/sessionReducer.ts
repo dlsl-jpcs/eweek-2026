@@ -16,6 +16,8 @@ export interface SessionState {
   error: string | null
   run: RunSummary | null
   submission: SubmitScoreResult | null
+  /** Held in memory after the server accepts it; every admin write sends it again. */
+  adminPin: string | null
 }
 
 export type SessionAction =
@@ -30,6 +32,9 @@ export type SessionAction =
   | { type: 'submit/retry' }
   | { type: 'session/replay' }
   | { type: 'session/reset' }
+  /** The PIN modal can open over any phase (including on first load), so this skips the guard. */
+  | { type: 'admin/unlocked'; pin: string }
+  | { type: 'admin/logout' }
   /** Dev-panel escape hatches; skip the transition guard by design. */
   | { type: 'dev/setPhase'; phase: GamePhase }
   | { type: 'dev/signIn'; player: PlayerSession }
@@ -41,6 +46,7 @@ export const initialSessionState: SessionState = {
   error: null,
   run: null,
   submission: null,
+  adminPin: null,
 }
 
 /** Applies a phase change only when the flow allows it, so stray events can't strand a screen. */
@@ -88,6 +94,12 @@ export function sessionReducer(
 
     case 'session/reset':
       return initialSessionState
+
+    case 'admin/unlocked':
+      return { ...state, adminPin: action.pin, phase: 'admin' }
+
+    case 'admin/logout':
+      return advance({ ...state, adminPin: null }, 'auth')
 
     case 'dev/setPhase':
       return { ...state, phase: action.phase }

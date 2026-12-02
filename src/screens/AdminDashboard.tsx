@@ -4,6 +4,7 @@ import { useSession } from '../app/useSession'
 import { formatScore } from '../utils/format'
 import { useEffect, useState } from 'react'
 import { supabase } from '../api/supabase'
+import { deleteScore, setQueueStatus } from '../api/endpoints/admin'
 import type { StoredScore } from '../api/mock/db'
 import type { QueueEntry } from '../api/mock/db'
 
@@ -48,13 +49,17 @@ async function fetchDashboard(tab: DashboardTab): Promise<DashboardData> {
 }
 
 export function AdminDashboard() {
-  const { dispatch } = useSession()
+  const { state, dispatch } = useSession()
+  const { adminPin } = state
   const [scores, setScores] = useState<StoredScore[]>([])
   const [queue, setQueue] = useState<QueueEntry[]>([])
   const [waitingCount, setWaitingCount] = useState(0)
   const [activeTab, setActiveTab] = useState<DashboardTab>('leaderboard')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const actionsLocked = !adminPin || pendingId !== null
 
   const reload = () => setReloadKey((n) => n + 1)
 
@@ -84,14 +89,26 @@ export function AdminDashboard() {
   }, [activeTab, reloadKey])
 
   const handleLogout = () => {
-    dispatch({ type: 'dev/setPhase', phase: 'auth' })
+    dispatch({ type: 'admin/logout' })
+  }
+
+  const runAdminAction = async (id: string, action: (pin: string) => Promise<void>) => {
+    if (!adminPin || pendingId) return
+    setPendingId(id)
+    setActionError(null)
+    try {
+      await action(adminPin)
+      reload()
+    } catch (error: unknown) {
+      setActionError(error instanceof Error ? error.message : 'The change did not save.')
+    } finally {
+      setPendingId(null)
+    }
   }
 
   const handleDelete = async (id: string) => {
-    await supabase.from('scores').delete().eq('run_id', id)
-    await supabase.from('scores').delete().eq('player_id', id)
+    await runAdminAction(id, (pin) => deleteScore(pin, id))
     setConfirmDeleteId(null)
-    reload()
   }
 
   // Sort scores by descending score just for display
@@ -135,6 +152,17 @@ export function AdminDashboard() {
           </Button>
         </div>
 
+        {!adminPin && (
+          <p className="font-display text-[9px] leading-relaxed tracking-widest text-bronze-300 uppercase">
+            Read only. Open the dashboard with the admin PIN to admit, reject or delete.
+          </p>
+        )}
+        {actionError && (
+          <p role="alert" className="font-display text-[9px] leading-relaxed tracking-widest text-blood-500 uppercase">
+            {actionError}
+          </p>
+        )}
+
         {/* Content Area */}
         <Card className="flex-1 overflow-y-auto p-4 bg-black/40 border border-bronze-500/20">
           {activeTab === 'leaderboard' ? (
@@ -151,7 +179,8 @@ export function AdminDashboard() {
                     </div>
                     <button 
                       onClick={() => setConfirmDeleteId(id)}
-                      className="font-display text-[10px] text-blood-500 hover:text-blood-400 transition-colors"
+                      disabled={actionsLocked}
+                      className="font-display text-[10px] text-blood-500 hover:text-blood-400 transition-colors disabled:opacity-40"
                     >
                       DELETE
                     </button>
@@ -169,20 +198,20 @@ export function AdminDashboard() {
                   <span className="font-display text-sm text-parchment truncate w-24">{entry.name}</span>
                   <div className="flex gap-2">
                     <button 
-                      onClick={async () => {
-                        await supabase.from('queue').update({ status: 'rejected' }).eq('id', entry.id)
-                        reload()
-                      }}
-                      className="font-display text-[10px] text-blood-500 hover:text-blood-400 transition-colors px-2 py-1 border border-blood-500/50 rounded"
+                      onClick={() =>
+                        runAdminAction(entry.id, (pin) => setQueueStatus(pin, entry.id, 'rejected'))
+                      }
+                      disabled={actionsLocked}
+                      className="font-display text-[10px] text-blood-500 hover:text-blood-400 transition-colors px-2 py-1 border border-blood-500/50 rounded disabled:opacity-40"
                     >
                       REJECT
                     </button>
                     <button 
-                      onClick={async () => {
-                        await supabase.from('queue').update({ status: 'approved' }).eq('id', entry.id)
-                        reload()
-                      }}
-                      className="font-display text-[10px] text-royal-500 hover:text-royal-400 transition-colors px-2 py-1 border border-royal-500/50 bg-royal-500/10 rounded"
+                      onClick={() =>
+                        runAdminAction(entry.id, (pin) => setQueueStatus(pin, entry.id, 'approved'))
+                      }
+                      disabled={actionsLocked}
+                      className="font-display text-[10px] text-royal-500 hover:text-royal-400 transition-colors px-2 py-1 border border-royal-500/50 bg-royal-500/10 rounded disabled:opacity-40"
                     >
                       ADMIT
                     </button>
@@ -216,6 +245,7 @@ export function AdminDashboard() {
               </Button>
               <Button 
                 variant="danger" 
+                loading={pendingId === confirmDeleteId}
                 onClick={() => handleDelete(confirmDeleteId)}
               >
                 DELETE

@@ -29,10 +29,24 @@ the `VITE_USE_MOCK` / `VITE_API_BASE` it lists are no longer read by anything th
 validation, top-3 board). The code diverged; trust the code:
 
 - No backend. The browser talks to Supabase directly with the anon key (`src/api/supabase.ts`), so
-  Supabase RLS is the only protection on the tables.
+  row-level security is the only protection on the tables.
 - Access codes were replaced by a **name + admin-approval queue** (see below).
 - Leaderboard shows the top 5 (`LEADERBOARD_SIZE` in `src/api/endpoints/leaderboard.ts`).
-- The admin PIN is checked client-side against a SHA-256 hash in `AdminPinModal.tsx`.
+
+## Row-level security and admin writes
+
+`supabase/rls.sql` holds the policies and admin functions; it is applied by hand in the Supabase
+SQL editor and is the only schema file in the repo. The anon key can read both tables, join the
+queue as `waiting`, leave it while still `waiting`, and insert a score only for an approved player
+under that player's queue name, within bounds derived from `src/game/config.ts`. If you change
+scoring or round length, update those bounds too.
+
+Every admin write goes through `src/api/endpoints/admin.ts`, which calls the `admin_*` database
+functions with the PIN. The PIN is checked server-side against a bcrypt hash in `private.admin_pin`;
+after `admin_check_pin` succeeds, `AdminPinModal` stores it in session state (`adminPin`, set by
+`admin/unlocked`) so the dashboard can send it with each call. Opening the dashboard without the PIN
+(e.g. the dev panel's phase jump) leaves it read-only. Never write to `queue` or `scores` directly
+for an admin action: RLS rejects it.
 
 ## Architecture
 
@@ -88,8 +102,7 @@ name exactly.
 `devStore.ts` is a module-level store (not React state) so the engine can read it. Enabled in
 `npm run dev`, or in production with the `?dev=` query value defined in `devStore.ts`. The panel can
 shorten rounds, fix the seed, draw hitboxes, force spawns (via the `devCommands.ts` bridge that
-`useGameLoop` registers), auto sign in, and open the admin PIN modal.
-The panel's seed/clear buttons write to and **wipe the real Supabase `scores` and `queue` tables**.
+`useGameLoop` registers), auto sign in, and open the admin PIN modal. It cannot write to Supabase.
 
 ### Styling
 Tailwind v4 with design tokens in `@theme` in `src/index.css` (forest/bronze/torch/blood/royal
