@@ -1,5 +1,5 @@
 import { supabase } from '../supabase'
-import type { CreateSessionRequest, PlayerSession } from '../types'
+import { ApiError, type CreateSessionRequest, type PlayerSession } from '../types'
 import { parseEventSessionId } from './eventSessions'
 
 interface JoinResult {
@@ -29,8 +29,13 @@ export async function createSession(
     throw new Error('Name must be 2–16 characters.')
   }
 
-  // The server decides: straight into a ready event session, or the normal admission queue.
-  const { data: joined, error: joinError } = await supabase.rpc('join_queue', { p_name: name })
+  // A ready session's PIN goes straight into that session; no PIN joins the admission queue.
+  const { data: joined, error: joinError } = await supabase.rpc('join_queue', {
+    p_name: name,
+    p_code: req.sessionPin,
+  })
+  // 22023: a bad name or session PIN, with a message written for the player.
+  if (joinError?.code === '22023') throw new ApiError('server', joinError.message)
   if (joinError || !isJoinResult(joined)) throw new Error('Failed to join queue.')
   const id = joined.id
 

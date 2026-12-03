@@ -33,6 +33,8 @@ export interface EventSessionStatus {
 
 export interface CreateSessionRequest {
   name: string
+  /** Join PIN for an event session; empty means the normal admission queue. */
+  sessionPin: string
 }
 
 /** Final tally for one 60-second round. */

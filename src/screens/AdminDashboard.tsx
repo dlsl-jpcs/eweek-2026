@@ -191,7 +191,12 @@ export function AdminDashboard() {
         {/* Content Area */}
         <Card className="flex-1 overflow-y-auto p-4 bg-black/40 border border-bronze-500/20">
           {activeTab === 'sessions' ? (
-            <SessionsPanel locked={actionsLocked} pendingId={pendingId} onAction={runAdminAction} />
+            <SessionsPanel
+              adminPin={adminPin}
+              locked={actionsLocked}
+              pendingId={pendingId}
+              onAction={runAdminAction}
+            />
           ) : activeTab === 'leaderboard' ? (
             <div className="flex flex-col gap-3">
               <button

@@ -72,7 +72,7 @@ export function sessionReducer(
 
     case 'auth/submit':
       return advance(
-        { ...state, error: null, credentials: { name: action.name } },
+        { ...state, error: null, credentials: { name: action.name, sessionPin: action.sessionPin } },
         'connecting',
       )
 

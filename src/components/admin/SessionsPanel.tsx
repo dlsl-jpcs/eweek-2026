@@ -1,12 +1,21 @@
-import { useEffect, useState } from 'react'
-import { setEventSessionState, startEventSession } from '../../api/endpoints/admin'
-import { fetchEventSessionStatus, readySession } from '../../api/endpoints/eventSessions'
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  getEventSessionPins,
+  setEventSessionPin,
+  setEventSessionState,
+  startEventSession,
+  type EventSessionPins,
+} from '../../api/endpoints/admin'
+import { fetchEventSessionStatus } from '../../api/endpoints/eventSessions'
 import type { EventSession } from '../../api/types'
 import { GAME_CONFIG } from '../../game/config'
 import { Button } from '../ui/Button'
 import { Pill } from '../ui/Pill'
+import { TextField } from '../ui/TextField'
 
 interface SessionsPanelProps {
+  /** Null when the dashboard was opened without the PIN, which makes the panel read only. */
+  adminPin: string | null
   /** Whether admin actions are currently blocked (no PIN, or another action is saving). */
   locked: boolean
   pendingId: string | null
@@ -28,9 +37,11 @@ function roundStatus(session: EventSession, serverNow: number): string {
   return left > 0 ? `In round, ${Math.ceil(left / 1000)}s left` : 'Round ending'
 }
 
-export function SessionsPanel({ locked, pendingId, onAction }: SessionsPanelProps) {
+export function SessionsPanel({ adminPin, locked, pendingId, onAction }: SessionsPanelProps) {
   const [data, setData] = useState<PanelData | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const [pins, setPins] = useState<EventSessionPins | null>(null)
+  const [pinsFailure, setPinsFailure] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -56,6 +67,22 @@ export function SessionsPanel({ locked, pendingId, onAction }: SessionsPanelProp
     }
   }, [])
 
+  useEffect(() => {
+    if (!adminPin) return
+    let cancelled = false
+    getEventSessionPins(adminPin)
+      .then((next) => {
+        if (!cancelled) setPins(next)
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        setPinsFailure(error instanceof Error ? error.message : 'Could not load the join PINs.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [adminPin])
+
   if (!data) {
     return (
       <p className="mt-8 text-center font-display text-[10px] tracking-widest text-mist uppercase">
@@ -64,23 +91,27 @@ export function SessionsPanel({ locked, pendingId, onAction }: SessionsPanelProp
     )
   }
 
-  const ready = readySession(data.sessions)
+  const savePin = (session: EventSession, sessionPin: string) =>
+    onAction(`${session.id}-pin`, async (pin) => {
+      await setEventSessionPin(pin, session.id, sessionPin)
+      setPins(await getEventSessionPins(pin))
+    })
 
   return (
     <div className="flex flex-col gap-4">
       <p className="font-display text-[9px] leading-relaxed text-mist">
-        While a session is ready, new players skip the queue and wait for you to start the round.
-        Only one session can be ready at a time.
+        Players who enter a ready session&apos;s join PIN skip the queue and wait for you to start
+        the round. Players without a PIN play normally.
       </p>
-      {failure && (
+      {(failure ?? pinsFailure) && (
         <p role="alert" className="font-display text-[9px] leading-relaxed text-blood-500">
-          {failure}
+          {failure ?? pinsFailure}
         </p>
       )}
 
       {data.sessions.map((session) => {
         const busy = pendingId === session.id
-        const otherReady = ready !== null && ready.id !== session.id
+        const joinPin = pins?.[session.id] ?? null
         return (
           <section key={session.id} className="flex flex-col gap-3 border-b border-white/10 pb-4">
             <div className="flex items-center justify-between gap-2">
@@ -89,6 +120,22 @@ export function SessionsPanel({ locked, pendingId, onAction }: SessionsPanelProp
                 {roundStatus(session, data.serverNow)}
               </Pill>
             </div>
+
+            <p className="font-display text-[9px] text-mist">
+              Join PIN:{' '}
+              <span className="text-parchment">
+                {adminPin ? (joinPin ?? 'not set') : 'hidden without the admin PIN'}
+              </span>
+            </p>
+            {adminPin && (
+              <JoinPinForm
+                key={joinPin ?? 'unset'}
+                current={joinPin}
+                saving={pendingId === `${session.id}-pin`}
+                disabled={locked}
+                onSave={(sessionPin) => savePin(session, sessionPin)}
+              />
+            )}
 
             {session.state === 'ready' && (
               <p className="font-display text-[9px] text-bronze-300">
@@ -100,12 +147,12 @@ export function SessionsPanel({ locked, pendingId, onAction }: SessionsPanelProp
               <Button
                 variant="secondary"
                 loading={busy}
-                disabled={locked || otherReady}
+                disabled={locked || joinPin === null}
                 onClick={() =>
                   onAction(session.id, (pin) => setEventSessionState(pin, session.id, 'ready'))
                 }
               >
-                {otherReady ? `${ready.label} is ready` : 'Set ready'}
+                {adminPin && joinPin === null ? 'Set a join PIN first' : 'Set ready'}
               </Button>
             ) : (
               <div className="flex gap-2">
@@ -131,5 +178,48 @@ export function SessionsPanel({ locked, pendingId, onAction }: SessionsPanelProp
         )
       })}
     </div>
+  )
+}
+
+interface JoinPinFormProps {
+  current: string | null
+  saving: boolean
+  disabled: boolean
+  onSave: (sessionPin: string) => void
+}
+
+function JoinPinForm({ current, saving, disabled, onSave }: JoinPinFormProps) {
+  const [value, setValue] = useState(current ?? '')
+  const normalized = value.trim().toUpperCase()
+  const valid = /^[A-Z0-9]{4,12}$/.test(normalized)
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (valid && normalized !== current) onSave(normalized)
+  }
+
+  return (
+    <form onSubmit={submit} className="flex items-end gap-2">
+      <div className="flex-1">
+        <TextField
+          label={current ? 'Change join PIN' : 'New join PIN'}
+          value={value}
+          maxLength={12}
+          autoComplete="off"
+          autoCapitalize="characters"
+          placeholder="4-12 letters or digits"
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </div>
+      <Button
+        type="submit"
+        variant="secondary"
+        fullWidth={false}
+        loading={saving}
+        disabled={disabled || !valid || normalized === current}
+      >
+        Save
+      </Button>
+    </form>
   )
 }

@@ -67,7 +67,7 @@ export async function fetchEventSessionStatus(): Promise<EventSessionStatus> {
   }
 }
 
-/** The session players are currently joining, if any; the database allows at most one. */
-export function readySession(sessions: EventSession[]): EventSession | null {
-  return sessions.find((session) => session.state === 'ready') ?? null
+/** Whether any session is taking players, which switches the boards to the session view. */
+export function anySessionReady(sessions: EventSession[]): boolean {
+  return sessions.some((session) => session.state === 'ready')
 }

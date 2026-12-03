@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { boardLabel, fetchEventSessionStatus, readySession } from '../api/endpoints/eventSessions'
+import { anySessionReady, boardLabel, fetchEventSessionStatus } from '../api/endpoints/eventSessions'
 import { getLeaderboard } from '../api/endpoints/leaderboard'
 import { EVENT_SESSION_IDS, type EventSessionId, type Leaderboard } from '../api/types'
 import { formatScore } from '../utils/format'
@@ -17,7 +17,7 @@ interface DisplayBoard {
 /** The main board normally; the IT and CS boards side by side while an event session is on. */
 async function loadBoards(): Promise<DisplayBoard[]> {
   const status = await fetchEventSessionStatus()
-  if (readySession(status.sessions) === null) {
+  if (!anySessionReady(status.sessions)) {
     return [{ sessionId: null, board: await getLeaderboard(MAIN_BOARD_ROWS) }]
   }
   return Promise.all(

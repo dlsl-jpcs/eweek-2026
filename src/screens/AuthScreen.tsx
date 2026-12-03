@@ -1,4 +1,5 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
+import { anySessionReady, fetchEventSessionStatus } from "../api/endpoints/eventSessions";
 import audioOn from "/images/audio/audioOn.png";
 import audioOff from "/images/audio/audioOff.png";
 import { useSession } from "../app/useSession";
@@ -7,13 +8,38 @@ import { Button } from "../components/ui/Button";
 import { TextField } from "../components/ui/TextField";
 
 const NAME_MAX = 16;
+const SESSION_PIN_MAX = 12;
+const SESSION_CHECK_MS = 5000;
 
 export function AuthScreen() {
   const { state, dispatch } = useSession();
   const [name, setName] = useState("");
+  const [sessionPin, setSessionPin] = useState("");
   const [touched, setTouched] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [sessionOpen, setSessionOpen] = useState(false);
+
+  // The PIN field only appears while an IT or CS session is taking players.
+  useEffect(() => {
+    let cancelled = false;
+    const check = () => {
+      fetchEventSessionStatus()
+        .then((status) => {
+          if (!cancelled) setSessionOpen(anySessionReady(status.sessions));
+        })
+        .catch((error: unknown) => {
+          // Keep the last known state; normal sign-in works either way and the next check retries.
+          console.warn("Could not check the event sessions", error);
+        });
+    };
+    check();
+    const interval = setInterval(check, SESSION_CHECK_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
 
   const toggleMusic = () => {
     if (!audioRef.current) return;
@@ -37,6 +63,7 @@ export function AuthScreen() {
     dispatch({
       type: "auth/submit",
       name: name.trim(),
+      sessionPin: sessionOpen ? sessionPin.trim() : "",
     });
   }
 
@@ -92,6 +119,18 @@ export function AuthScreen() {
             * Please use your real name
           </p>
         </div>
+
+        {sessionOpen && (
+          <TextField
+            variant="pill"
+            label="Session PIN"
+            value={sessionPin}
+            maxLength={SESSION_PIN_MAX}
+            autoComplete="off"
+            autoCapitalize="characters"
+            onChange={(e) => setSessionPin(e.target.value)}
+          />
+        )}
 
 
         {state.error && (

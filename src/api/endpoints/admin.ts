@@ -1,5 +1,5 @@
 import { supabase } from '../supabase'
-import type { EventSessionId } from '../types'
+import { EVENT_SESSION_IDS, type EventSessionId } from '../types'
 
 /**
  * Admin writes go through PIN-checked database functions (supabase/rls.sql);
@@ -79,6 +79,35 @@ export async function setEventSessionState(
 }
 
 /** Schedules a round a few seconds ahead; every waiting player starts it at the same moment. */
+export async function setEventSessionPin(
+  pin: string,
+  sessionId: EventSessionId,
+  sessionPin: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_set_event_session_code', {
+    p_pin: pin,
+    p_id: sessionId,
+    p_code: sessionPin,
+  })
+  if (error) throw new Error(failureMessage(error))
+}
+
+export type EventSessionPins = Record<EventSessionId, string | null>
+
+/** Each session's join PIN, or null where none is set yet. */
+export async function getEventSessionPins(pin: string): Promise<EventSessionPins> {
+  const { data, error } = await supabase.rpc('admin_event_session_codes', { p_pin: pin })
+  if (error) throw new Error(failureMessage(error))
+
+  const pins: EventSessionPins = { IT: null, CS: null }
+  if (typeof data !== 'object' || data === null) return pins
+  for (const id of EVENT_SESSION_IDS) {
+    const value: unknown = Reflect.get(data, id)
+    pins[id] = typeof value === 'string' ? value : null
+  }
+  return pins
+}
+
 export async function startEventSession(pin: string, sessionId: EventSessionId): Promise<void> {
   const { error } = await supabase.rpc('admin_start_event_session', {
     p_pin: pin,

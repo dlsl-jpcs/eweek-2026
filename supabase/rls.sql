@@ -13,7 +13,8 @@
 --   scores:         read rows, insert a plausible score for an approved player under that
 --                   player's name and on that player's board (main, IT or CS)
 --   event_sessions: read rows
--- Joining while a session is Ready goes through join_queue. Everything an admin does goes through
+-- Joining goes through join_queue: no session PIN means the normal admission queue, a ready
+-- session's PIN means that session's waiting area. Everything an admin does goes through
 -- the admin_* functions, which check the PIN on the server.
 
 create extension if not exists pgcrypto with schema extensions;
@@ -47,8 +48,8 @@ revoke all on function private.is_admin_pin(text) from public;
 
 -- 2. Event sessions (IT and CS).
 --
--- A session is 'inactive' or 'ready'. While one is ready, new players skip admission and wait in
--- its waiting area. Start schedules round_starts_at a few seconds ahead so every waiting phone
+-- A session is 'inactive' or 'ready', and both can be ready at once. A player who enters a ready
+-- session's join PIN skips admission and waits in its waiting area. Start schedules round_starts_at a few seconds ahead so every waiting phone
 -- can begin its 60-second round at the same moment; "in round" is derived from that time, so the
 -- session is back to accepting the next group once the round window passes.
 
@@ -65,10 +66,15 @@ insert into public.event_sessions (id, label)
 values ('IT', 'IT Session'), ('CS', 'CS Session')
 on conflict (id) do nothing;
 
--- Only one session may be ready at a time; this holds even if two admins click at once.
-create unique index if not exists event_sessions_one_ready
-  on public.event_sessions ((true))
-  where state = 'ready';
+-- Earlier versions allowed only one ready session.
+drop index if exists public.event_sessions_one_ready;
+
+-- Join PINs live outside the API so players cannot read them. Each PIN picks one session, so the
+-- two must differ.
+create table if not exists private.event_session_codes (
+  session_id text primary key references public.event_sessions (id),
+  code text not null unique check (code ~ '^[A-Z0-9]{4,12}$')
+);
 
 alter table public.queue add column if not exists session_id text references public.event_sessions (id);
 alter table public.scores add column if not exists session_id text references public.event_sessions (id);
@@ -122,8 +128,19 @@ as $$
   from public.event_sessions s;
 $$;
 
--- Joins the ready session if there is one (no admission), otherwise the normal admission queue.
-create or replace function public.join_queue(p_name text)
+-- Format used for join PINs everywhere: trimmed and upper case, so "ab12 " matches "AB12".
+create or replace function private.normalize_code(p_code text)
+returns text
+language sql
+immutable
+as $$ select upper(btrim(coalesce(p_code, ''))) $$;
+
+revoke all on function private.normalize_code(text) from public;
+
+-- No PIN: the normal admission queue. A ready session's PIN: that session, with no admission.
+drop function if exists public.join_queue(text);
+
+create or replace function public.join_queue(p_name text, p_code text default null)
 returns json
 language plpgsql
 security definer
@@ -131,20 +148,33 @@ set search_path = ''
 as $$
 declare
   v_name text := btrim(p_name);
-  v_session_id text;
+  v_code text := private.normalize_code(p_code);
+  v_session public.event_sessions;
   v_row public.queue;
 begin
   if char_length(v_name) not between 2 and 16 then
     raise exception 'Name must be 2-16 characters' using errcode = '22023';
   end if;
 
-  select id into v_session_id from public.event_sessions where state = 'ready';
-
-  if v_session_id is null then
+  if v_code = '' then
     insert into public.queue (name, status) values (v_name, 'waiting') returning * into v_row;
   else
+    select s.* into v_session
+    from private.event_session_codes c
+    join public.event_sessions s on s.id = c.session_id
+    where c.code = v_code;
+
+    if not found then
+      raise exception 'That session PIN is not right. Check it, or leave it empty to play normally.'
+        using errcode = '22023';
+    end if;
+    if v_session.state <> 'ready' then
+      raise exception 'The % is not open yet. Wait for the organizers.', v_session.label
+        using errcode = '22023';
+    end if;
+
     insert into public.queue (name, status, session_id)
-    values (v_name, 'approved', v_session_id)
+    values (v_name, 'approved', v_session.id)
     returning * into v_row;
   end if;
 
@@ -256,8 +286,6 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  v_other text;
 begin
   if not private.is_admin_pin(p_pin) then
     raise exception 'Invalid admin PIN' using errcode = '28P01';
@@ -267,10 +295,8 @@ begin
   end if;
 
   if p_state = 'ready' then
-    select label into v_other from public.event_sessions where state = 'ready' and id <> p_id;
-    if v_other is not null then
-      raise exception 'Set % to inactive first. Only one session can be ready.', v_other
-        using errcode = '22023';
+    if not exists (select 1 from private.event_session_codes where session_id = p_id) then
+      raise exception 'Set a join PIN for this session first.' using errcode = '22023';
     end if;
 
     update public.event_sessions
@@ -283,10 +309,60 @@ begin
   if not found and not exists (select 1 from public.event_sessions where id = p_id) then
     raise exception 'Unknown session %', p_id using errcode = '22023';
   end if;
+end;
+$$;
+
+create or replace function public.admin_set_event_session_code(
+  p_pin text,
+  p_id text,
+  p_code text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_code text := private.normalize_code(p_code);
+begin
+  if not private.is_admin_pin(p_pin) then
+    raise exception 'Invalid admin PIN' using errcode = '28P01';
+  end if;
+  if not exists (select 1 from public.event_sessions where id = p_id) then
+    raise exception 'Unknown session %', p_id using errcode = '22023';
+  end if;
+  if v_code !~ '^[A-Z0-9]{4,12}$' then
+    raise exception 'A join PIN is 4-12 letters or digits.' using errcode = '22023';
+  end if;
+
+  insert into private.event_session_codes (session_id, code)
+  values (p_id, v_code)
+  on conflict (session_id) do update set code = excluded.code;
 exception
   when unique_violation then
-    raise exception 'Another session was just set to ready. Only one session can be ready.'
+    raise exception 'The other session already uses that PIN. Pick a different one.'
       using errcode = '22023';
+end;
+$$;
+
+-- Every session's join PIN, or null where none is set, for the admin's Sessions tab.
+create or replace function public.admin_event_session_codes(p_pin text)
+returns json
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.is_admin_pin(p_pin) then
+    raise exception 'Invalid admin PIN' using errcode = '28P01';
+  end if;
+
+  return (
+    select coalesce(json_object_agg(s.id, c.code), '{}'::json)
+    from public.event_sessions s
+    left join private.event_session_codes c on c.session_id = s.id
+  );
 end;
 $$;
 
@@ -325,7 +401,9 @@ end;
 $$;
 
 revoke all on function public.event_session_status() from public;
-revoke all on function public.join_queue(text) from public;
+revoke all on function public.join_queue(text, text) from public;
+revoke all on function public.admin_set_event_session_code(text, text, text) from public;
+revoke all on function public.admin_event_session_codes(text) from public;
 revoke all on function public.admin_check_pin(text) from public;
 revoke all on function public.admin_set_queue_status(text, uuid, text) from public;
 revoke all on function public.admin_delete_score(text, text) from public;
@@ -333,7 +411,10 @@ revoke all on function public.admin_add_score(text, text, integer, integer, text
 revoke all on function public.admin_set_event_session_state(text, text, text) from public;
 revoke all on function public.admin_start_event_session(text, text) from public;
 grant execute on function public.event_session_status() to anon, authenticated;
-grant execute on function public.join_queue(text) to anon, authenticated;
+grant execute on function public.join_queue(text, text) to anon, authenticated;
+grant execute on function public.admin_set_event_session_code(text, text, text)
+  to anon, authenticated;
+grant execute on function public.admin_event_session_codes(text) to anon, authenticated;
 grant execute on function public.admin_check_pin(text) to anon, authenticated;
 grant execute on function public.admin_set_queue_status(text, uuid, text) to anon, authenticated;
 grant execute on function public.admin_delete_score(text, text) to anon, authenticated;
