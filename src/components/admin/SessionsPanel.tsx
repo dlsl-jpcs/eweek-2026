@@ -100,8 +100,8 @@ export function SessionsPanel({ adminPin, locked, pendingId, onAction }: Session
   return (
     <div className="flex flex-col gap-4">
       <p className="font-display text-[9px] leading-relaxed text-mist">
-        Players who enter a ready session&apos;s join PIN skip the queue and wait for you to start
-        the round. Players without a PIN play normally.
+        While a session is ready, every player must enter a session&apos;s join PIN. They skip the
+        queue and wait for you to start that session&apos;s round.
       </p>
       {(failure ?? pinsFailure) && (
         <p role="alert" className="font-display text-[9px] leading-relaxed text-blood-500">

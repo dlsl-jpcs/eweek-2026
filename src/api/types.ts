@@ -82,6 +82,8 @@ export type ApiErrorCode =
   | 'network'
   | 'timeout'
   | 'server'
+  /** The server refused what the player typed (name or session PIN); retrying cannot help. */
+  | 'invalid_entry'
 
 export class ApiError extends Error {
   readonly code: ApiErrorCode

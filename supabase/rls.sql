@@ -9,12 +9,13 @@
 --   set pin_hash = extensions.crypt('NEW-PIN', extensions.gen_salt('bf', 10)) where id = true;
 --
 -- After this runs, the anon key can only:
---   queue:          read rows, join as 'waiting' (name 2-16 chars), leave while still 'waiting'
+--   queue:          read rows, join as 'waiting' (name 2-16 chars) while no session is ready,
+--                   leave while still 'waiting'
 --   scores:         read rows, insert a plausible score for an approved player under that
 --                   player's name and on that player's board (main, IT or CS)
 --   event_sessions: read rows
--- Joining goes through join_queue: no session PIN means the normal admission queue, a ready
--- session's PIN means that session's waiting area. Everything an admin does goes through
+-- Joining goes through join_queue. While a session is ready a valid session PIN is required and
+-- leads to that session's waiting area; otherwise players join the normal admission queue. Everything an admin does goes through
 -- the admin_* functions, which check the PIN on the server.
 
 create extension if not exists pgcrypto with schema extensions;
@@ -137,7 +138,8 @@ as $$ select upper(btrim(coalesce(p_code, ''))) $$;
 
 revoke all on function private.normalize_code(text) from public;
 
--- No PIN: the normal admission queue. A ready session's PIN: that session, with no admission.
+-- While any session is ready, a PIN is required and leads straight into that session's waiting
+-- area. With no session ready, players join the normal admission queue.
 drop function if exists public.join_queue(text);
 
 create or replace function public.join_queue(p_name text, p_code text default null)
@@ -157,6 +159,9 @@ begin
   end if;
 
   if v_code = '' then
+    if exists (select 1 from public.event_sessions where state = 'ready') then
+      raise exception 'Enter your session PIN to join.' using errcode = '22023';
+    end if;
     insert into public.queue (name, status) values (v_name, 'waiting') returning * into v_row;
   else
     select s.* into v_session
@@ -165,7 +170,7 @@ begin
     where c.code = v_code;
 
     if not found then
-      raise exception 'That session PIN is not right. Check it, or leave it empty to play normally.'
+      raise exception 'That session PIN is not right. Go back and check it with the organizers.'
         using errcode = '22023';
     end if;
     if v_session.state <> 'ready' then
@@ -459,6 +464,7 @@ create policy "players join the queue as waiting"
     status = 'waiting'
     and session_id is null
     and char_length(btrim(name)) between 2 and 16
+    and not exists (select 1 from public.event_sessions where state = 'ready')
   );
 
 -- Lets ConnectingScreen remove its own row on cancel or tab close.

@@ -55,7 +55,10 @@ export function AuthScreen() {
 
   const nameError =
     touched && name.trim().length < 2 ? "Tell the grove your name." : undefined;
-  const ready = name.trim().length >= 2;
+  // While a session is open, every player needs its PIN; there is no normal queue.
+  const pinMissing = sessionOpen && sessionPin.trim() === "";
+  const pinError = touched && pinMissing ? "Enter your session PIN." : undefined;
+  const ready = name.trim().length >= 2 && !pinMissing;
 
   function submit() {
     setTouched(true);
@@ -128,6 +131,7 @@ export function AuthScreen() {
             maxLength={SESSION_PIN_MAX}
             autoComplete="off"
             autoCapitalize="characters"
+            error={pinError}
             onChange={(e) => setSessionPin(e.target.value)}
           />
         )}

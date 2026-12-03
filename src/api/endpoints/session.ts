@@ -29,13 +29,13 @@ export async function createSession(
     throw new Error('Name must be 2–16 characters.')
   }
 
-  // A ready session's PIN goes straight into that session; no PIN joins the admission queue.
+  // A ready session's PIN goes straight into that session; with none ready, the admission queue.
   const { data: joined, error: joinError } = await supabase.rpc('join_queue', {
     p_name: name,
     p_code: req.sessionPin,
   })
   // 22023: a bad name or session PIN, with a message written for the player.
-  if (joinError?.code === '22023') throw new ApiError('server', joinError.message)
+  if (joinError?.code === '22023') throw new ApiError('invalid_entry', joinError.message)
   if (joinError || !isJoinResult(joined)) throw new Error('Failed to join queue.')
   const id = joined.id
 
