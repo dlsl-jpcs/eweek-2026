@@ -68,10 +68,10 @@ dispatch will appear to do nothing. `dev/setPhase` and `dev/signIn` deliberately
 The base tables were created outside the repo; `rls.sql` adds `event_sessions` and the `session_id`
 columns. The code uses:
 - `queue` — `id`, `name`, `status` (`waiting` | `approved` | `rejected`), `session_id`, `created_at`.
-  `createSession` calls the `join_queue` function. With no session ready the row is `waiting` and
-  the client polls it every second (up to 300 s) until the admin approves or rejects it from
-  `AdminDashboard`; while a session is ready the row comes back already `approved` with that
-  `session_id`. The queue row `id` becomes the player's `token`/`playerId`. On abort or tab close a
+  `createSession` calls the `join_queue` function with the name and the optional session PIN from
+  the sign-in screen. Without a PIN the row is `waiting` and the client polls it every second (up to
+  300 s) until the admin approves or rejects it from `AdminDashboard`; with a ready session's PIN
+  the row comes back already `approved` with that `session_id`. The queue row `id` becomes the player's `token`/`playerId`. On abort or tab close a
   waiting player deletes its own row with a `keepalive` fetch.
 - `scores` — `player_id`, `display_name`, `score`, `best_streak`, `session_id`, `run_id` (unique; a
   duplicate insert's `23505` is treated as success so retries are idempotent), `created_at`.
@@ -81,12 +81,13 @@ A null `session_id` is the main board; `IT` / `CS` are separate boards. `boardSc
 `leaderboard.ts` applies the board filter and the ranking order `score desc, best_streak desc,
 created_at asc`; `scores.ts` uses it, and `AdminDashboard.tsx` repeats the order, so change both.
 Both boards poll rather than use realtime: the admin dashboard every 1 s, `/leaderboard` every 5 s
-(15 rows of the main board, or the IT and CS boards side by side while a session is ready).
+(15 rows of the main board, or the IT and CS boards side by side while either session is ready).
 
 ### Event sessions
-The admin's Sessions tab (`SessionsPanel.tsx`) sets a session `ready` or `inactive` and starts a
-round, through `admin_set_event_session_state` and `admin_start_event_session`. Only one session can
-be ready (a partial unique index). Starting schedules `round_starts_at` six seconds ahead
+The admin's Sessions tab (`SessionsPanel.tsx`) sets each session's join PIN, sets it `ready` or
+`inactive`, and starts its rounds, through the `admin_*event_session*` functions. IT and CS can be
+ready at once. Join PINs live in `private.event_session_codes` (players cannot read them), must
+differ between sessions, and a session cannot be set ready without one. Starting schedules `round_starts_at` six seconds ahead
 (`private.round_lead()`); a round counts as in progress for 80 s after that (`round_in_progress`),
 which assumes the 60 s `durationMs` in `config.ts`, so change both together.
 
