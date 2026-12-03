@@ -68,10 +68,11 @@ dispatch will appear to do nothing. `dev/setPhase` and `dev/signIn` deliberately
 The base tables were created outside the repo; `rls.sql` adds `event_sessions` and the `session_id`
 columns. The code uses:
 - `queue` — `id`, `name`, `status` (`waiting` | `approved` | `rejected`), `session_id`, `created_at`.
-  `createSession` calls the `join_queue` function with the name and the optional session PIN from
-  the sign-in screen. Without a PIN the row is `waiting` and the client polls it every second (up to
-  300 s) until the admin approves or rejects it from `AdminDashboard`; with a ready session's PIN
-  the row comes back already `approved` with that `session_id`. The queue row `id` becomes the player's `token`/`playerId`. On abort or tab close a
+  `createSession` calls the `join_queue` function with the name and the session PIN from the
+  sign-in screen. With no session ready, the PIN field is hidden, the row is `waiting`, and the
+  client polls it every second (up to 300 s) until the admin approves or rejects it from
+  `AdminDashboard`. While any session is ready, a valid PIN is required (the database refuses
+  `waiting` rows then) and the row comes back already `approved` with that `session_id`. The queue row `id` becomes the player's `token`/`playerId`. On abort or tab close a
   waiting player deletes its own row with a `keepalive` fetch.
 - `scores` — `player_id`, `display_name`, `score`, `best_streak`, `session_id`, `run_id` (unique; a
   duplicate insert's `23505` is treated as success so retries are idempotent), `created_at`.
